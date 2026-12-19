@@ -10,6 +10,7 @@
     "dry-run": "tsx scripts/dry-run-loop.ts",
     "dry-run:swarm": "tsx scripts/dry-run-swarm.ts",
     "test:live-swarm": "tsx scripts/live-swarm-test.ts",
+    "hypo": "tsx src/reporting/cli.ts",
     "adapter:generate": "tsx scripts/register-tirion-adapter.ts",
     "adapter:register": "omega delegated-work adapter-save omega/adapters/tirion.adapter.json --json",
     "validate": "omega validate --spec omega.agent.json --json",

@@ -5,4 +5,8 @@ export {
   compareReproducibilityContext,
   type ReproducibilityMismatch,
 } from "./matrix.js";
-export { HypothesisGraph, normalizeSignature } from "./hypothesis-graph.js";
+export {
+  HypothesisGraph,
+  normalizeSignature,
+  type HypothesisGraphState,
+} from "./hypothesis-graph.js";

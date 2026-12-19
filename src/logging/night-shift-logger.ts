@@ -54,8 +54,9 @@ export class NightShiftLogger {
       meta.push(`saved=${event.tokensSaved}`);
     }
     const metaSuffix = meta.length > 0 ? ` [${meta.join(" ")}]` : "";
+    const singleLineMessage = event.message.replaceAll(/\r?\n/g, " ");
     const jsonPayload = JSON.stringify(event);
-    return `${event.timestamp} | ${event.severity.toUpperCase().padEnd(9)} | ${event.runId} | ${event.phase} | ${event.agent} | ${event.event}: ${event.message}${metaSuffix} | ${jsonPayload}`;
+    return `${event.timestamp} | ${event.severity.toUpperCase().padEnd(9)} | ${event.runId} | ${event.phase} | ${event.agent} | ${event.event}: ${singleLineMessage}${metaSuffix} | ${jsonPayload}`;
   }
 
   readEvents(): NightShiftEvent[] {
@@ -74,7 +75,14 @@ export class NightShiftLogger {
         continue;
       }
       const maybeJson = trimmed.slice(sepIndex + 3);
-      events.push(NightShiftEventSchema.parse(JSON.parse(maybeJson)));
+      if (!maybeJson.startsWith("{")) {
+        continue;
+      }
+      try {
+        events.push(NightShiftEventSchema.parse(JSON.parse(maybeJson)));
+      } catch {
+        // Ignore legacy multiline diagnostic fragments so report generation stays resilient.
+      }
     }
     return events;
   }
