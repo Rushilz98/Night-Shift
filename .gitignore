@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Secrets & environment (NEVER commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*.json
+*secret*.json
+.omega/connect.json
+.omega/auth*
+.tirion/auth*
+
+# Local runtime state / temp / large ML artifacts
+state/*.db-wal
+state/*.db-shm
+.worktrees/
+tmp/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+data/raw/
+data/cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Keep night-shift run log & reports trackable for submission!
+!runs/night-shift.log
+!reports/morning-report.md
+!reports/morning-report.html
