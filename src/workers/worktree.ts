@@ -62,7 +62,9 @@ export class WorktreeManager {
     }
 
     const resolvedBase = this.git(["rev-parse", baseRef]);
-    this.git(["worktree", "add", "-b", branch, targetPath, resolvedBase]);
+    // Disable autocrlf on worktree checkout so Windows line-ending conversion never
+    // falsely flags untouched protected files as modified during patch-policy-eval.
+    this.git(["-c", "core.autocrlf=false", "worktree", "add", "-b", branch, targetPath, resolvedBase]);
 
     return {
       id,

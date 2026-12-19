@@ -164,44 +164,63 @@ function asNonNegativeInt(value: unknown): number {
 }
 
 /**
- * Best-effort extraction of token usage / savings from Tirion result JSON or stream events.
+ * Best-effort recursive extraction of token usage / savings from Tirion result JSON
+ * or JSONL wire events (handles nested `usage`, `token_usage`, `totals`, `savings`, `metrics` shapes).
  */
 export function extractTirionUsage(
   resultJson: Record<string, unknown> | undefined,
   events: Array<Record<string, unknown>>,
 ): TirionExecutionResult["usage"] {
-  const candidates: Array<Record<string, unknown>> = [];
-  if (resultJson) {
-    candidates.push(resultJson);
-    if (resultJson.usage && typeof resultJson.usage === "object") {
-      candidates.push(resultJson.usage as Record<string, unknown>);
-    }
-    if (resultJson.savings && typeof resultJson.savings === "object") {
-      candidates.push(resultJson.savings as Record<string, unknown>);
-    }
-  }
-  for (const event of events) {
-    if (event.usage && typeof event.usage === "object") {
-      candidates.push(event.usage as Record<string, unknown>);
-    }
-  }
-
   let inputTokens = 0;
   let outputTokens = 0;
   let cachedTokens = 0;
   let tokensSaved = 0;
+  const visited = new Set<object>();
 
-  for (const item of candidates) {
-    inputTokens = Math.max(inputTokens, asNonNegativeInt(item.input_tokens ?? item.inputTokens));
+  const walk = (node: unknown, depth: number): void => {
+    if (!node || typeof node !== "object" || depth > 5 || visited.has(node)) {
+      return;
+    }
+    visited.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        walk(item, depth + 1);
+      }
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    inputTokens = Math.max(
+      inputTokens,
+      asNonNegativeInt(obj.input_tokens ?? obj.inputTokens ?? obj.prompt_tokens),
+    );
     outputTokens = Math.max(
       outputTokens,
-      asNonNegativeInt(item.output_tokens ?? item.outputTokens),
+      asNonNegativeInt(obj.output_tokens ?? obj.outputTokens ?? obj.completion_tokens),
     );
     cachedTokens = Math.max(
       cachedTokens,
-      asNonNegativeInt(item.cached_tokens ?? item.cachedTokens),
+      asNonNegativeInt(
+        obj.cached_tokens ??
+          obj.cachedTokens ??
+          obj.cached_input_tokens ??
+          obj.cache_read_tokens ??
+          obj.cache_read_input_tokens,
+      ),
     );
-    tokensSaved = Math.max(tokensSaved, asNonNegativeInt(item.tokens_saved ?? item.tokensSaved));
+    tokensSaved = Math.max(
+      tokensSaved,
+      asNonNegativeInt(obj.tokens_saved ?? obj.tokensSaved ?? obj.saved_tokens),
+    );
+    for (const value of Object.values(obj)) {
+      if (value && typeof value === "object") {
+        walk(value, depth + 1);
+      }
+    }
+  };
+
+  walk(resultJson, 0);
+  for (const event of events) {
+    walk(event, 0);
   }
 
   return { inputTokens, outputTokens, cachedTokens, tokensSaved };
@@ -248,7 +267,7 @@ export class TirionWorker {
 
   async run<T = unknown>(
     request: TirionExecutionRequest,
-    validator?: z.ZodType<T>,
+    validator?: z.ZodType<T, z.ZodTypeDef, unknown>,
   ): Promise<TirionExecutionResult<T>> {
     const scratchDir = join(tmpdir(), `hypo-tirion-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`);
     mkdirSync(scratchDir, { recursive: true });

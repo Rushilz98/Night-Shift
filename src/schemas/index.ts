@@ -164,6 +164,7 @@ export const HypothesisNodeKindSchema = z.enum([
   "updated_hypothesis",
   "paper",
   "technique",
+  "synthesis",
 ]);
 export type HypothesisNodeKind = z.infer<typeof HypothesisNodeKindSchema>;
 

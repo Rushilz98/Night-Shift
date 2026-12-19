@@ -61,7 +61,7 @@ export const TIRION_JSON_SCHEMAS = {
       filesChanged: { type: "array", items: { type: "string" } },
       testsRun: { type: "array", items: { type: "string" } },
       risks: { type: "array", items: { type: "string" } },
-      confidence: { type: "number", minimum: 0, maximum: 1 },
+      confidence: { type: "number" },
     },
   },
   diagnosis: {
@@ -93,7 +93,7 @@ export const TIRION_JSON_SCHEMAS = {
       proposedFix: { type: "string" },
       filesToInspect: { type: "array", items: { type: "string" } },
       requiresHumanDecision: { type: "boolean" },
-      confidence: { type: "number", minimum: 0, maximum: 1 },
+      confidence: { type: "number" },
     },
   },
   plan: {
@@ -101,10 +101,10 @@ export const TIRION_JSON_SCHEMAS = {
     additionalProperties: false,
     required: ["steps", "assumptions", "estimatedRisk", "successCriteria"],
     properties: {
-      steps: { type: "array", items: { type: "string" }, minItems: 1 },
+      steps: { type: "array", items: { type: "string" } },
       assumptions: { type: "array", items: { type: "string" } },
       estimatedRisk: { type: "string", enum: ["low", "medium", "high"] },
-      successCriteria: { type: "array", items: { type: "string" }, minItems: 1 },
+      successCriteria: { type: "array", items: { type: "string" } },
     },
   },
   review: {
