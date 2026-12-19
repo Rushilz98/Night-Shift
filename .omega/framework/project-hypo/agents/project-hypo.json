@@ -1,0 +1,124 @@
+{
+  "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+  "guardrails": [
+    {
+      "builtin": "secrets",
+      "description": "Never reveal credentials, raw tokens, private keys, or hidden system data.",
+      "id": "no-secrets",
+      "severity": "block"
+    },
+    {
+      "description": "Separate evidence from inference and label uncertain claims.",
+      "id": "cite-uncertainty",
+      "severity": "warn"
+    }
+  ],
+  "id": "project-hypo",
+  "instructions": "Operate as Research Analyst Project-hypo Agent. User goal: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.. Convert each request into an explicit plan before using tools. Assemble cited context from memory and attached files before making decisions. Prefer deterministic workflow steps for routing, checks, approvals, and finalization. Use tools only when their output is needed and summarize the evidence they return. Escalate or ask for approval before risky, irreversible, external, or policy-sensitive actions. For research work, cite primary sources, separate direct evidence from inference, and state uncertainty.",
+  "learning": {
+    "minConfidence": 0.82,
+    "mode": "supervised",
+    "promoteAfter": 3,
+    "reviewRequiredFor": [
+      "safety",
+      "procedure",
+      "evidence"
+    ],
+    "scopes": [
+      "agent",
+      "workspace"
+    ]
+  },
+  "memory": {
+    "contextBudget": 1600,
+    "enabled": true,
+    "kinds": [
+      "semantic",
+      "procedural",
+      "episodic"
+    ],
+    "scopes": [
+      "agent",
+      "workspace"
+    ],
+    "tags": [
+      "research"
+    ],
+    "topK": 10,
+    "writeAssistantMessages": false,
+    "writeUserMessages": true
+  },
+  "metadata": {
+    "omegaBuilderBrief": {
+      "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+      "category": "research",
+      "guardrails": [
+        "no-secrets",
+        "cite-uncertainty"
+      ],
+      "handoffs": [],
+      "recommendedHandoffs": [],
+      "recommendedSkills": [
+        "source-triage",
+        "citation-review"
+      ],
+      "recommendedTools": [
+        "web_search",
+        "read_url",
+        "extract_pdf",
+        "quote_sources"
+      ],
+      "signals": [
+        "research"
+      ],
+      "skills": [
+        "source-triage",
+        "citation-review"
+      ],
+      "source": "brief-compiler",
+      "tools": [
+        "web_search",
+        "read_url",
+        "extract_pdf",
+        "quote_sources"
+      ]
+    },
+    "omegaInit": {
+      "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+      "generatedAt": "2026-12-19T12:07:37.004Z",
+      "sandboxMode": "local",
+      "source": "omega init"
+    },
+    "omegaSchemaArtifactKind": "agent_spec",
+    "omegaSchemaVersion": "2026-05-25"
+  },
+  "modalities": [
+    "text",
+    "file",
+    "image"
+  ],
+  "model": "anthropic:claude-sonnet-5",
+  "name": "Project-Hypo",
+  "sandbox": {
+    "commandAllowlist": [
+      "node",
+      "python3",
+      "rg"
+    ],
+    "inheritEnv": false,
+    "mode": "local",
+    "network": "none",
+    "root": ".omega/workspace",
+    "timeoutMs": 90000
+  },
+  "skills": [
+    "source-triage",
+    "citation-review"
+  ],
+  "tools": [
+    "web_search",
+    "read_url",
+    "extract_pdf",
+    "quote_sources"
+  ]
+}

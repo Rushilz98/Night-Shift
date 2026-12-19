@@ -1,0 +1,454 @@
+{
+  "id": "project-hypo-blueprint",
+  "name": "Project-Hypo Blueprint",
+  "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+  "entryNodeId": "agent",
+  "nodes": [
+    {
+      "id": "agent",
+      "kind": "agent",
+      "label": "Project-Hypo",
+      "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+      "position": {
+        "x": 36,
+        "y": 78
+      },
+      "config": {
+        "id": "project-hypo",
+        "name": "Project-Hypo",
+        "instructions": "Operate as Research Analyst Project-hypo Agent. User goal: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.. Convert each request into an explicit plan before using tools. Assemble cited context from memory and attached files before making decisions. Prefer deterministic workflow steps for routing, checks, approvals, and finalization. Use tools only when their output is needed and summarize the evidence they return. Escalate or ask for approval before risky, irreversible, external, or policy-sensitive actions. For research work, cite primary sources, separate direct evidence from inference, and state uncertainty.",
+        "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+        "tools": [
+          "web_search",
+          "read_url",
+          "extract_pdf",
+          "quote_sources"
+        ],
+        "skills": [
+          "source-triage",
+          "citation-review"
+        ],
+        "metadata": {
+          "omegaBuilderBrief": {
+            "source": "brief-compiler",
+            "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+            "category": "research",
+            "signals": [
+              "research"
+            ],
+            "tools": [
+              "web_search",
+              "read_url",
+              "extract_pdf",
+              "quote_sources"
+            ],
+            "skills": [
+              "source-triage",
+              "citation-review"
+            ],
+            "handoffs": [],
+            "recommendedTools": [
+              "web_search",
+              "read_url",
+              "extract_pdf",
+              "quote_sources"
+            ],
+            "recommendedSkills": [
+              "source-triage",
+              "citation-review"
+            ],
+            "recommendedHandoffs": [],
+            "guardrails": [
+              "no-secrets",
+              "cite-uncertainty"
+            ]
+          },
+          "omegaInit": {
+            "source": "omega init",
+            "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+            "generatedAt": "2026-12-19T12:07:37.004Z",
+            "sandboxMode": "local"
+          },
+          "omegaSchemaVersion": "2026-05-25",
+          "omegaSchemaArtifactKind": "agent_spec"
+        }
+      }
+    },
+    {
+      "id": "model",
+      "kind": "model",
+      "label": "anthropic:claude-sonnet-5",
+      "description": "Model and native modality contract",
+      "position": {
+        "x": 344,
+        "y": 78
+      },
+      "config": {
+        "model": "anthropic:claude-sonnet-5",
+        "modalities": [
+          "text",
+          "file",
+          "image"
+        ]
+      }
+    },
+    {
+      "id": "tool_web_search",
+      "kind": "tool",
+      "label": "web_search",
+      "description": "Governed callable capability",
+      "position": {
+        "x": 654,
+        "y": 48
+      },
+      "config": {
+        "name": "web_search"
+      }
+    },
+    {
+      "id": "tool_read_url",
+      "kind": "tool",
+      "label": "read_url",
+      "description": "Governed callable capability",
+      "position": {
+        "x": 654,
+        "y": 164
+      },
+      "config": {
+        "name": "read_url"
+      }
+    },
+    {
+      "id": "tool_extract_pdf",
+      "kind": "tool",
+      "label": "extract_pdf",
+      "description": "Governed callable capability",
+      "position": {
+        "x": 654,
+        "y": 280
+      },
+      "config": {
+        "name": "extract_pdf"
+      }
+    },
+    {
+      "id": "tool_quote_sources",
+      "kind": "tool",
+      "label": "quote_sources",
+      "description": "Governed callable capability",
+      "position": {
+        "x": 654,
+        "y": 396
+      },
+      "config": {
+        "name": "quote_sources"
+      }
+    },
+    {
+      "id": "skill_source_triage",
+      "kind": "skill",
+      "label": "source-triage",
+      "description": "Reusable instruction and tool bundle",
+      "position": {
+        "x": 862,
+        "y": 48
+      },
+      "config": {
+        "name": "source-triage"
+      }
+    },
+    {
+      "id": "skill_citation_review",
+      "kind": "skill",
+      "label": "citation-review",
+      "description": "Reusable instruction and tool bundle",
+      "position": {
+        "x": 862,
+        "y": 164
+      },
+      "config": {
+        "name": "citation-review"
+      }
+    },
+    {
+      "id": "memory",
+      "kind": "memory",
+      "label": "Memory",
+      "description": "Scoped durable context",
+      "position": {
+        "x": 36,
+        "y": 284
+      },
+      "config": {
+        "enabled": true,
+        "scopes": [
+          "agent",
+          "workspace"
+        ],
+        "kinds": [
+          "semantic",
+          "procedural",
+          "episodic"
+        ],
+        "topK": 10,
+        "contextBudget": 1600,
+        "writeUserMessages": true,
+        "writeAssistantMessages": false,
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    {
+      "id": "learning",
+      "kind": "learning",
+      "label": "Learning",
+      "description": "Candidate capture and promotion policy",
+      "position": {
+        "x": 344,
+        "y": 284
+      },
+      "config": {
+        "mode": "supervised",
+        "minConfidence": 0.82,
+        "promoteAfter": 3,
+        "scopes": [
+          "agent",
+          "workspace"
+        ],
+        "reviewRequiredFor": [
+          "safety",
+          "procedure",
+          "evidence"
+        ]
+      }
+    },
+    {
+      "id": "sandbox",
+      "kind": "sandbox",
+      "label": "Sandbox",
+      "description": "Workspace isolation and execution policy",
+      "position": {
+        "x": 36,
+        "y": 490
+      },
+      "config": {
+        "mode": "local",
+        "root": ".omega/workspace",
+        "network": "none",
+        "timeoutMs": 90000,
+        "inheritEnv": false,
+        "commandAllowlist": [
+          "node",
+          "python3",
+          "rg"
+        ]
+      }
+    },
+    {
+      "id": "guardrail_no_secrets",
+      "kind": "guardrail",
+      "label": "no-secrets",
+      "description": "Never reveal credentials, raw tokens, private keys, or hidden system data.",
+      "position": {
+        "x": 344,
+        "y": 490
+      },
+      "config": {
+        "id": "no-secrets",
+        "description": "Never reveal credentials, raw tokens, private keys, or hidden system data.",
+        "severity": "block",
+        "builtin": "secrets"
+      }
+    },
+    {
+      "id": "guardrail_cite_uncertainty",
+      "kind": "guardrail",
+      "label": "cite-uncertainty",
+      "description": "Separate evidence from inference and label uncertain claims.",
+      "position": {
+        "x": 344,
+        "y": 606
+      },
+      "config": {
+        "id": "cite-uncertainty",
+        "description": "Separate evidence from inference and label uncertain claims.",
+        "severity": "warn"
+      }
+    },
+    {
+      "id": "eval_gate",
+      "kind": "eval",
+      "label": "Eval gate",
+      "description": "Deterministic scorecard before release",
+      "position": {
+        "x": 344,
+        "y": 726
+      },
+      "config": {
+        "id": "quality-gate",
+        "required": true,
+        "command": "omega eval --spec omega.agent.json --suite examples/omega.eval.json"
+      }
+    },
+    {
+      "id": "simulation_gate",
+      "kind": "simulation",
+      "label": "Simulation gate",
+      "description": "Multi-turn persona rehearsal",
+      "position": {
+        "x": 654,
+        "y": 726
+      },
+      "config": {
+        "id": "conversation-gate",
+        "required": true,
+        "command": "omega simulate --spec omega.agent.json --scenario examples/omega.simulation.json"
+      }
+    },
+    {
+      "id": "optimization_gate",
+      "kind": "optimization",
+      "label": "Optimization gate",
+      "description": "Constrained candidate comparison with rollback",
+      "position": {
+        "x": 654,
+        "y": 898
+      },
+      "config": {
+        "id": "safe-optimizer",
+        "required": true,
+        "command": "omega optimize --plan examples/omega.optimize.json"
+      }
+    },
+    {
+      "id": "deployment",
+      "kind": "deployment",
+      "label": "Deployment",
+      "description": "CLI, API worker, container, or embedded SDK target",
+      "position": {
+        "x": 36,
+        "y": 1018
+      },
+      "config": {
+        "targets": [
+          "cli",
+          "api-worker",
+          "container"
+        ],
+        "commands": [
+          "omega validate --spec omega.agent.json",
+          "omega run --spec omega.agent.json --input \"hello\""
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_agent_model_uses",
+      "source": "agent",
+      "target": "model",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_tool_web_search_uses",
+      "source": "agent",
+      "target": "tool_web_search",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_tool_read_url_uses",
+      "source": "agent",
+      "target": "tool_read_url",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_tool_extract_pdf_uses",
+      "source": "agent",
+      "target": "tool_extract_pdf",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_tool_quote_sources_uses",
+      "source": "agent",
+      "target": "tool_quote_sources",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_skill_source_triage_uses",
+      "source": "agent",
+      "target": "skill_source_triage",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_skill_citation_review_uses",
+      "source": "agent",
+      "target": "skill_citation_review",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_memory_uses",
+      "source": "agent",
+      "target": "memory",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_learning_uses",
+      "source": "agent",
+      "target": "learning",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_sandbox_uses",
+      "source": "agent",
+      "target": "sandbox",
+      "kind": "uses"
+    },
+    {
+      "id": "edge_agent_guardrail_no_secrets_guards",
+      "source": "agent",
+      "target": "guardrail_no_secrets",
+      "kind": "guards"
+    },
+    {
+      "id": "edge_agent_guardrail_cite_uncertainty_guards",
+      "source": "agent",
+      "target": "guardrail_cite_uncertainty",
+      "kind": "guards"
+    },
+    {
+      "id": "edge_agent_eval_gate_evaluates",
+      "source": "agent",
+      "target": "eval_gate",
+      "kind": "evaluates"
+    },
+    {
+      "id": "edge_agent_simulation_gate_simulates",
+      "source": "agent",
+      "target": "simulation_gate",
+      "kind": "simulates"
+    },
+    {
+      "id": "edge_eval_gate_optimization_gate_optimizes",
+      "source": "eval_gate",
+      "target": "optimization_gate",
+      "kind": "optimizes"
+    },
+    {
+      "id": "edge_simulation_gate_optimization_gate_optimizes",
+      "source": "simulation_gate",
+      "target": "optimization_gate",
+      "kind": "optimizes"
+    },
+    {
+      "id": "edge_optimization_gate_deployment_deploys",
+      "source": "optimization_gate",
+      "target": "deployment",
+      "kind": "deploys"
+    }
+  ],
+  "metadata": {
+    "source": "agent-spec",
+    "agentId": "project-hypo"
+  }
+}

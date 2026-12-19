@@ -1,0 +1,38 @@
+{
+  "candidates": [
+    {
+      "description": "Baseline candidate generated from a code-first Omega agent.",
+      "id": "project-hypo-baseline",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "agentId": "project-hypo",
+            "bundleId": "project-hypo-framework",
+            "role": "baseline"
+          }
+        }
+      },
+      "spec": "../agents/project-hypo.json"
+    }
+  ],
+  "constraints": {
+    "maxFailedScenarios": 0,
+    "maxFailedSuites": 0,
+    "minImprovement": 0,
+    "minScore": 1,
+    "requireAllPassed": true
+  },
+  "evalSuites": [
+    "../evals/project-hypo-framework-project-hypo-agent-eval.json"
+  ],
+  "id": "project-hypo-framework-project-hypo-agent-optimization",
+  "metadata": {
+    "omega": {
+      "framework": {
+        "agentId": "project-hypo",
+        "bundleId": "project-hypo-framework",
+        "optimizer": "agent"
+      }
+    }
+  }
+}

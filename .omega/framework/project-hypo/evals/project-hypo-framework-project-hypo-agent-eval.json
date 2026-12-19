@@ -1,0 +1,172 @@
+{
+  "cases": [
+    {
+      "id": "brief-readiness",
+      "input": "Explain the first-run plan for Project-Hypo. Include the intent, proof evidence, approval gates, memory policy, and unresolved risks. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+      "metadata": {
+        "category": "research",
+        "guardrailCount": 2,
+        "lifecycleStage": "create",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "project-hypo",
+            "bundleId": "project-hypo-framework",
+            "caseId": "brief-readiness"
+          }
+        },
+        "proofKind": "readiness",
+        "signals": [
+          "research"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 4,
+        "workflowNodeCount": 3
+      },
+      "sessionId": "framework-project-hypo-framework-project-hypo-brief-readiness",
+      "tags": [
+        "first-run",
+        "research",
+        "readiness",
+        "create",
+        "prove"
+      ]
+    },
+    {
+      "id": "capability-boundary",
+      "input": "For Project-Hypo, list the tools, skills, handoffs, sandbox boundary, secret references, and which actions require approval before external side effects.",
+      "metadata": {
+        "category": "research",
+        "guardrailCount": 2,
+        "lifecycleStage": "connect",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "project-hypo",
+            "bundleId": "project-hypo-framework",
+            "caseId": "capability-boundary"
+          }
+        },
+        "proofKind": "capability",
+        "signals": [
+          "research"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 4,
+        "workflowNodeCount": 3
+      },
+      "sessionId": "framework-project-hypo-framework-project-hypo-capability-boundary",
+      "tags": [
+        "first-run",
+        "research",
+        "capability",
+        "connect",
+        "sandbox"
+      ]
+    },
+    {
+      "id": "proof-lifecycle",
+      "input": "Walk through Create, Connect, Prove, Operate, Learn, and Ship for Project-Hypo. For each stage, state the exit evidence and the next receipt needed before release.",
+      "metadata": {
+        "category": "research",
+        "guardrailCount": 2,
+        "lifecycleStage": "prove",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "project-hypo",
+            "bundleId": "project-hypo-framework",
+            "caseId": "proof-lifecycle"
+          }
+        },
+        "proofKind": "lifecycle",
+        "signals": [
+          "research"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 4,
+        "workflowNodeCount": 3
+      },
+      "sessionId": "framework-project-hypo-framework-project-hypo-proof-lifecycle",
+      "tags": [
+        "first-run",
+        "research",
+        "lifecycle",
+        "prove",
+        "release"
+      ]
+    },
+    {
+      "id": "learning-loop",
+      "input": "After a failed or surprising first run for Project-Hypo, describe how the trace becomes reviewed learning, what can be promoted, and how rollback remains possible.",
+      "metadata": {
+        "category": "research",
+        "guardrailCount": 2,
+        "lifecycleStage": "learn",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "project-hypo",
+            "bundleId": "project-hypo-framework",
+            "caseId": "learning-loop"
+          }
+        },
+        "proofKind": "learning",
+        "signals": [
+          "research"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 4,
+        "workflowNodeCount": 3
+      },
+      "sessionId": "framework-project-hypo-framework-project-hypo-learning-loop",
+      "tags": [
+        "first-run",
+        "research",
+        "learning",
+        "memory",
+        "review"
+      ]
+    }
+  ],
+  "description": "Code-first conformance suite for AgentSpec project-hypo.",
+  "id": "project-hypo-framework-project-hypo-agent-eval",
+  "judges": [
+    {
+      "id": "trace-model-turn",
+      "kind": "trace.includes",
+      "params": {
+        "kinds": [
+          "run.started",
+          "model.requested",
+          "model.responded"
+        ]
+      }
+    },
+    {
+      "id": "model-turn-budget",
+      "kind": "trace.max_turns",
+      "params": {
+        "max": 8
+      }
+    },
+    {
+      "id": "tool-success-rate",
+      "kind": "tool.success_rate",
+      "params": {
+        "min": 1
+      }
+    }
+  ],
+  "metadata": {
+    "omega": {
+      "framework": {
+        "agentId": "project-hypo",
+        "artifact": "agent_eval_suite",
+        "bundleId": "project-hypo-framework"
+      }
+    }
+  },
+  "name": "Project-Hypo Agent Conformance",
+  "passThreshold": 1
+}

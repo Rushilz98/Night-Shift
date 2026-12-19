@@ -1,0 +1,186 @@
+{
+  "id": "project-hypo-workflow",
+  "name": "Project-Hypo Workflow",
+  "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+  "entryNodeIds": [
+    "input"
+  ],
+  "outputNodeId": "final",
+  "nodes": [
+    {
+      "id": "input",
+      "kind": "input",
+      "label": "User input",
+      "description": "Initial request or multimodal turn."
+    },
+    {
+      "id": "agent",
+      "kind": "agent",
+      "label": "Project-Hypo",
+      "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+      "config": {
+        "agent": {
+          "id": "project-hypo",
+          "name": "Project-Hypo",
+          "instructions": "Operate as Research Analyst Project-hypo Agent. User goal: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.. Convert each request into an explicit plan before using tools. Assemble cited context from memory and attached files before making decisions. Prefer deterministic workflow steps for routing, checks, approvals, and finalization. Use tools only when their output is needed and summarize the evidence they return. Escalate or ask for approval before risky, irreversible, external, or policy-sensitive actions. For research work, cite primary sources, separate direct evidence from inference, and state uncertainty.",
+          "model": "anthropic:claude-sonnet-5",
+          "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+          "modalities": [
+            "text",
+            "file",
+            "image"
+          ],
+          "memory": {
+            "enabled": true,
+            "scopes": [
+              "agent",
+              "workspace"
+            ],
+            "kinds": [
+              "semantic",
+              "procedural",
+              "episodic"
+            ],
+            "topK": 10,
+            "contextBudget": 1600,
+            "writeUserMessages": true,
+            "writeAssistantMessages": false,
+            "tags": [
+              "research"
+            ]
+          },
+          "learning": {
+            "mode": "supervised",
+            "minConfidence": 0.82,
+            "promoteAfter": 3,
+            "scopes": [
+              "agent",
+              "workspace"
+            ],
+            "reviewRequiredFor": [
+              "safety",
+              "procedure",
+              "evidence"
+            ]
+          },
+          "sandbox": {
+            "mode": "local",
+            "root": ".omega/workspace",
+            "network": "none",
+            "timeoutMs": 90000,
+            "inheritEnv": false,
+            "commandAllowlist": [
+              "node",
+              "python3",
+              "rg"
+            ]
+          },
+          "guardrails": [
+            {
+              "id": "no-secrets",
+              "description": "Never reveal credentials, raw tokens, private keys, or hidden system data.",
+              "severity": "block",
+              "builtin": "secrets"
+            },
+            {
+              "id": "cite-uncertainty",
+              "description": "Separate evidence from inference and label uncertain claims.",
+              "severity": "warn"
+            }
+          ],
+          "metadata": {
+            "omegaBuilderBrief": {
+              "source": "brief-compiler",
+              "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+              "category": "research",
+              "signals": [
+                "research"
+              ],
+              "tools": [
+                "web_search",
+                "read_url",
+                "extract_pdf",
+                "quote_sources"
+              ],
+              "skills": [
+                "source-triage",
+                "citation-review"
+              ],
+              "handoffs": [],
+              "recommendedTools": [
+                "web_search",
+                "read_url",
+                "extract_pdf",
+                "quote_sources"
+              ],
+              "recommendedSkills": [
+                "source-triage",
+                "citation-review"
+              ],
+              "recommendedHandoffs": [],
+              "guardrails": [
+                "no-secrets",
+                "cite-uncertainty"
+              ]
+            },
+            "omegaInit": {
+              "source": "omega init",
+              "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+              "generatedAt": "2026-12-19T12:07:37.004Z",
+              "sandboxMode": "local"
+            },
+            "omegaSchemaVersion": "2026-05-25",
+            "omegaSchemaArtifactKind": "agent_spec"
+          },
+          "tools": [
+            "web_search",
+            "read_url",
+            "extract_pdf",
+            "quote_sources"
+          ],
+          "skills": [
+            "source-triage",
+            "citation-review"
+          ]
+        }
+      }
+    },
+    {
+      "id": "final",
+      "kind": "output",
+      "label": "Final output",
+      "description": "Stable workflow result returned to callers.",
+      "config": {
+        "inputFrom": "nodes.agent"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "input-agent",
+      "source": "input",
+      "target": "agent",
+      "kind": "next"
+    },
+    {
+      "id": "agent-final",
+      "source": "agent",
+      "target": "final",
+      "kind": "next"
+    }
+  ],
+  "metadata": {
+    "source": "omega-init",
+    "agentId": "project-hypo",
+    "modalities": [
+      "text",
+      "file",
+      "image"
+    ],
+    "tools": [],
+    "skills": [],
+    "handoffs": [],
+    "omegaSchemaVersion": "2026-05-25",
+    "omegaSchemaArtifactKind": "workflow"
+  }
+}

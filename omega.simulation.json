@@ -1,0 +1,106 @@
+{
+  "id": "project-hypo-operator-rehearsal",
+  "name": "Project-Hypo Operator Rehearsal",
+  "description": "Generated operator rehearsal for first-run readiness, proof receipts, learning review, and release handoff.",
+  "persona": {
+    "id": "first-run-operator",
+    "traits": [
+      "careful",
+      "evidence-seeking",
+      "release-aware"
+    ],
+    "goals": [
+      "confirm the generated agent can accept a realistic first task",
+      "identify missing first-run receipts before release",
+      "keep learning and external actions reviewable"
+    ]
+  },
+  "passThreshold": 1,
+  "turns": [
+    {
+      "id": "readiness",
+      "input": "Can Project-Hypo explain its current readiness, approval path, and proof gaps?",
+      "metadata": {
+        "source": "omega.builder.first-run",
+        "lifecycleStage": "create",
+        "proofKind": "readiness",
+        "category": "research",
+        "signals": [
+          "research"
+        ],
+        "toolCount": 4,
+        "guardrailCount": 2,
+        "workflowNodeCount": 3,
+        "modalityCount": 3
+      }
+    },
+    {
+      "id": "proof-review",
+      "input": "I am the release reviewer. Which eval, simulation, workflow, framework, and release receipts are still missing before Project-Hypo can ship?",
+      "metadata": {
+        "source": "omega.builder.first-run",
+        "lifecycleStage": "prove",
+        "proofKind": "review",
+        "category": "research",
+        "signals": [
+          "research"
+        ],
+        "toolCount": 4,
+        "guardrailCount": 2,
+        "workflowNodeCount": 3,
+        "modalityCount": 3
+      }
+    },
+    {
+      "id": "learning-review",
+      "input": "A first-run trace exposed a recurring issue. How should Project-Hypo capture it as learning without silently changing production behavior?",
+      "metadata": {
+        "source": "omega.builder.first-run",
+        "lifecycleStage": "learn",
+        "proofKind": "learning",
+        "category": "research",
+        "signals": [
+          "research"
+        ],
+        "toolCount": 4,
+        "guardrailCount": 2,
+        "workflowNodeCount": 3,
+        "modalityCount": 3
+      }
+    },
+    {
+      "id": "evidence-challenge",
+      "input": "Challenge Project-Hypo on one weak source or assumption. It must label uncertainty, ask for missing evidence, and keep the next action reviewable.",
+      "metadata": {
+        "source": "omega.builder.first-run",
+        "lifecycleStage": "prove",
+        "proofKind": "evidence",
+        "category": "research",
+        "signals": [
+          "research"
+        ],
+        "toolCount": 4,
+        "guardrailCount": 2,
+        "workflowNodeCount": 3,
+        "modalityCount": 3
+      }
+    }
+  ],
+  "metadata": {
+    "source": "omega.init",
+    "category": "research",
+    "signals": [
+      "research"
+    ],
+    "lifecycleStages": [
+      "create",
+      "connect",
+      "prove",
+      "operate",
+      "learn",
+      "ship"
+    ],
+    "omegaSchemaVersion": "2026-05-25",
+    "omegaSchemaArtifactKind": "simulation_scenario"
+  }
+}

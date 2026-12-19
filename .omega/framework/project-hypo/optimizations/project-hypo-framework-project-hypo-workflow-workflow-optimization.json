@@ -1,0 +1,43 @@
+{
+  "agents": [
+    "../agents/project-hypo.json"
+  ],
+  "candidates": [
+    {
+      "agents": [
+        "../agents/project-hypo.json"
+      ],
+      "description": "Baseline candidate generated from a code-first Omega workflow.",
+      "id": "project-hypo-workflow-baseline",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "project-hypo-framework",
+            "role": "baseline",
+            "workflowId": "project-hypo-workflow"
+          }
+        }
+      },
+      "workflow": "../workflows/project-hypo-workflow.json"
+    }
+  ],
+  "constraints": {
+    "maxFailedSuites": 0,
+    "minImprovement": 0,
+    "minScore": 1,
+    "requireAllPassed": true
+  },
+  "id": "project-hypo-framework-project-hypo-workflow-workflow-optimization",
+  "metadata": {
+    "omega": {
+      "framework": {
+        "bundleId": "project-hypo-framework",
+        "optimizer": "workflow",
+        "workflowId": "project-hypo-workflow"
+      }
+    }
+  },
+  "workflowEvalSuites": [
+    "../workflow-evals/project-hypo-framework-project-hypo-workflow-workflow-eval.json"
+  ]
+}

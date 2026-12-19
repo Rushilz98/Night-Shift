@@ -1,0 +1,437 @@
+{
+  "files": [
+    {
+      "artifactId": "agent_spec_project-hypo-json",
+      "fingerprint": "fnv1a64:cd286d9a575193ec",
+      "id": "project-hypo",
+      "kind": "agent_spec",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "project-hypo",
+            "kind": "agent_spec"
+          }
+        }
+      },
+      "path": ".omega/framework/project-hypo/agents/project-hypo.json",
+      "uri": "omega://framework/project-hypo-framework/agents/project-hypo.json"
+    },
+    {
+      "artifactId": "workflow_project-hypo-workflow-json",
+      "fingerprint": "fnv1a64:7a5b3ecdffdb2605",
+      "id": "project-hypo-workflow",
+      "kind": "workflow",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "project-hypo-workflow",
+            "kind": "workflow"
+          }
+        }
+      },
+      "path": ".omega/framework/project-hypo/workflows/project-hypo-workflow.json",
+      "uri": "omega://framework/project-hypo-framework/workflows/project-hypo-workflow.json"
+    },
+    {
+      "artifactId": "eval_project-hypo-framework-project-hypo-agent-eval-json",
+      "fingerprint": "fnv1a64:d6cd7f10ab1a7884",
+      "id": "project-hypo-framework-project-hypo-agent-eval",
+      "kind": "eval_suite",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "project-hypo-framework-project-hypo-agent-eval",
+            "kind": "eval_suite"
+          }
+        }
+      },
+      "path": ".omega/framework/project-hypo/evals/project-hypo-framework-project-hypo-agent-eval.json",
+      "uri": "omega://framework/project-hypo-framework/evals/project-hypo-framework-project-hypo-agent-eval.json"
+    },
+    {
+      "artifactId": "eval_project-hypo-framework-project-hypo-workflow-workflow-eval-json",
+      "fingerprint": "fnv1a64:ac208d914201af70",
+      "id": "project-hypo-framework-project-hypo-workflow-workflow-eval",
+      "kind": "workflow_eval_suite",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "project-hypo-framework-project-hypo-workflow-workflow-eval",
+            "kind": "workflow_eval_suite"
+          }
+        }
+      },
+      "path": ".omega/framework/project-hypo/workflow-evals/project-hypo-framework-project-hypo-workflow-workflow-eval.json",
+      "uri": "omega://framework/project-hypo-framework/workflow-evals/project-hypo-framework-project-hypo-workflow-workflow-eval.json"
+    },
+    {
+      "artifactId": "custom_project-hypo-framework-project-hypo-agent-optimization-json",
+      "fingerprint": "fnv1a64:7e1ac87d81b3cecd",
+      "id": "project-hypo-framework-project-hypo-agent-optimization",
+      "kind": "agent_optimization_plan",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "project-hypo-framework-project-hypo-agent-optimization",
+            "kind": "agent_optimization_plan"
+          }
+        }
+      },
+      "path": ".omega/framework/project-hypo/optimizations/project-hypo-framework-project-hypo-agent-optimization.json",
+      "uri": "omega://framework/project-hypo-framework/optimizations/project-hypo-framework-project-hypo-agent-optimization.json"
+    },
+    {
+      "artifactId": "custom_project-hypo-framework-project-hypo-workflow-workflow-optimization-json",
+      "fingerprint": "fnv1a64:fb7f9986213930f4",
+      "id": "project-hypo-framework-project-hypo-workflow-workflow-optimization",
+      "kind": "workflow_optimization_plan",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "project-hypo-framework-project-hypo-workflow-workflow-optimization",
+            "kind": "workflow_optimization_plan"
+          }
+        }
+      },
+      "path": ".omega/framework/project-hypo/optimizations/project-hypo-framework-project-hypo-workflow-workflow-optimization.json",
+      "uri": "omega://framework/project-hypo-framework/optimizations/project-hypo-framework-project-hypo-workflow-workflow-optimization.json"
+    }
+  ],
+  "id": "project-hypo-framework",
+  "metadata": {
+    "category": "research",
+    "omega": {
+      "framework": {
+        "agents": 1,
+        "bundleId": "project-hypo-framework",
+        "evalSuites": 1,
+        "files": 6,
+        "manifest": "omega.framework",
+        "optimizationPlans": 2,
+        "releaseArtifacts": 6,
+        "releaseCommandPlan": {
+          "bundleId": "project-hypo-framework",
+          "command": "omega",
+          "commands": [
+            {
+              "args": [
+                "omega",
+                "framework",
+                "check",
+                ".omega/framework/project-hypo/omega.framework.json",
+                "--json"
+              ],
+              "id": "project-hypo-framework-framework-check",
+              "label": "Check framework bundle",
+              "metadata": {
+                "bundleId": "project-hypo-framework",
+                "kind": "framework_check"
+              },
+              "produces": [
+                ".omega/framework/project-hypo-framework.framework-check.json"
+              ],
+              "stdoutPath": ".omega/framework/project-hypo-framework.framework-check.json"
+            },
+            {
+              "args": [
+                "omega",
+                "eval",
+                "--spec",
+                ".omega/framework/project-hypo/agents/project-hypo.json",
+                "--suite",
+                ".omega/framework/project-hypo/evals/project-hypo-framework-project-hypo-agent-eval.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/project-hypo/agents/project-hypo.json",
+                ".omega/framework/project-hypo/evals/project-hypo-framework-project-hypo-agent-eval.json"
+              ],
+              "id": "project-hypo-framework-project-hypo-agent-eval-eval",
+              "label": "Run agent eval project-hypo-framework-project-hypo-agent-eval",
+              "metadata": {
+                "agentId": "project-hypo",
+                "bundleId": "project-hypo-framework",
+                "evalSuiteId": "project-hypo-framework-project-hypo-agent-eval",
+                "kind": "agent_eval"
+              },
+              "produces": [
+                ".omega/framework/project-hypo-framework-project-hypo-agent-eval.eval.json"
+              ],
+              "stdoutPath": ".omega/framework/project-hypo-framework-project-hypo-agent-eval.eval.json"
+            },
+            {
+              "args": [
+                "omega",
+                "workflow",
+                "eval",
+                ".omega/framework/project-hypo/workflows/project-hypo-workflow.json",
+                "--suite",
+                ".omega/framework/project-hypo/workflow-evals/project-hypo-framework-project-hypo-workflow-workflow-eval.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/project-hypo/workflows/project-hypo-workflow.json",
+                ".omega/framework/project-hypo/workflow-evals/project-hypo-framework-project-hypo-workflow-workflow-eval.json"
+              ],
+              "id": "project-hypo-framework-project-hypo-workflow-workflow-eval-workflow-eval",
+              "label": "Run workflow eval project-hypo-framework-project-hypo-workflow-workflow-eval",
+              "metadata": {
+                "bundleId": "project-hypo-framework",
+                "evalSuiteId": "project-hypo-framework-project-hypo-workflow-workflow-eval",
+                "kind": "workflow_eval",
+                "workflowId": "project-hypo-workflow"
+              },
+              "produces": [
+                ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-eval.workflow-eval.json"
+              ],
+              "stdoutPath": ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-eval.workflow-eval.json"
+            },
+            {
+              "args": [
+                "omega",
+                "optimize",
+                "--plan",
+                ".omega/framework/project-hypo/optimizations/project-hypo-framework-project-hypo-agent-optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/project-hypo/optimizations/project-hypo-framework-project-hypo-agent-optimization.json"
+              ],
+              "id": "project-hypo-framework-project-hypo-agent-optimization-optimization",
+              "label": "Run agent optimization project-hypo-framework-project-hypo-agent-optimization",
+              "metadata": {
+                "bundleId": "project-hypo-framework",
+                "kind": "agent_optimization",
+                "optimizationPlanId": "project-hypo-framework-project-hypo-agent-optimization"
+              },
+              "produces": [
+                ".omega/framework/project-hypo-framework-project-hypo-agent-optimization.optimization.json"
+              ],
+              "stdoutPath": ".omega/framework/project-hypo-framework-project-hypo-agent-optimization.optimization.json"
+            },
+            {
+              "args": [
+                "omega",
+                "workflow",
+                "optimize",
+                "--plan",
+                ".omega/framework/project-hypo/optimizations/project-hypo-framework-project-hypo-workflow-workflow-optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/project-hypo/optimizations/project-hypo-framework-project-hypo-workflow-workflow-optimization.json"
+              ],
+              "id": "project-hypo-framework-project-hypo-workflow-workflow-optimization-optimization",
+              "label": "Run workflow optimization project-hypo-framework-project-hypo-workflow-workflow-optimization",
+              "metadata": {
+                "bundleId": "project-hypo-framework",
+                "kind": "workflow_optimization",
+                "optimizationPlanId": "project-hypo-framework-project-hypo-workflow-workflow-optimization"
+              },
+              "produces": [
+                ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-optimization.workflow-optimization.json"
+              ],
+              "stdoutPath": ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-optimization.workflow-optimization.json"
+            },
+            {
+              "args": [
+                "omega",
+                "release",
+                "create",
+                "--spec",
+                ".omega/framework/project-hypo/agents/project-hypo.json",
+                "--store",
+                ".omega/releases.json",
+                "--policy",
+                "{\"id\":\"framework-agent-release\",\"requireContract\":true,\"requireContractPolicy\":true,\"requireFrameworkCheck\":true,\"requireEvalPass\":true,\"requireOptimizationEvidence\":true,\"requireManualApproval\":false,\"allowWarnings\":false}",
+                "--framework-check-result",
+                ".omega/framework/project-hypo-framework.framework-check.json",
+                "--eval-result",
+                ".omega/framework/project-hypo-framework-project-hypo-agent-eval.eval.json",
+                "--optimization-result",
+                ".omega/framework/project-hypo-framework-project-hypo-agent-optimization.optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/project-hypo/agents/project-hypo.json",
+                ".omega/framework/project-hypo-framework.framework-check.json",
+                ".omega/framework/project-hypo-framework-project-hypo-agent-eval.eval.json",
+                ".omega/framework/project-hypo-framework-project-hypo-agent-optimization.optimization.json"
+              ],
+              "id": "project-hypo-framework-project-hypo-agent-optimization-release",
+              "label": "Create governed agent release project-hypo",
+              "metadata": {
+                "agentId": "project-hypo",
+                "bundleId": "project-hypo-framework",
+                "kind": "agent_release",
+                "optimizationPlanId": "project-hypo-framework-project-hypo-agent-optimization"
+              },
+              "produces": [
+                ".omega/framework/project-hypo-framework-project-hypo-agent-optimization.release.json"
+              ],
+              "stdoutPath": ".omega/framework/project-hypo-framework-project-hypo-agent-optimization.release.json"
+            },
+            {
+              "args": [
+                "omega",
+                "release",
+                "create",
+                "--spec",
+                ".omega/framework/project-hypo/agents/project-hypo.json",
+                "--store",
+                ".omega/releases.json",
+                "--policy",
+                "{\"id\":\"framework-workflow-release\",\"requireContract\":true,\"requireContractPolicy\":true,\"requireFrameworkCheck\":true,\"requireWorkflowEvalPass\":true,\"requireWorkflowOptimizationEvidence\":true,\"requireWorkflowCommunicationProfileEvidence\":false,\"requireWorkflowCommunicationPolicyEvidence\":false,\"requireManualApproval\":false,\"allowWarnings\":false}",
+                "--framework-check-result",
+                ".omega/framework/project-hypo-framework.framework-check.json",
+                "--workflow-eval-result",
+                ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-eval.workflow-eval.json",
+                "--workflow-optimization-result",
+                ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-optimization.workflow-optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/project-hypo/agents/project-hypo.json",
+                ".omega/framework/project-hypo-framework.framework-check.json",
+                ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-eval.workflow-eval.json",
+                ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-optimization.workflow-optimization.json"
+              ],
+              "id": "project-hypo-framework-project-hypo-workflow-workflow-optimization-release",
+              "label": "Create governed workflow release project-hypo-workflow",
+              "metadata": {
+                "agentId": "project-hypo",
+                "autoWorkflowCommunicationPolicy": false,
+                "bundleId": "project-hypo-framework",
+                "kind": "workflow_release",
+                "optimizationPlanId": "project-hypo-framework-project-hypo-workflow-workflow-optimization",
+                "protocolEvolutionRequired": false,
+                "workflowId": "project-hypo-workflow"
+              },
+              "produces": [
+                ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-optimization.release.json"
+              ],
+              "stdoutPath": ".omega/framework/project-hypo-framework-project-hypo-workflow-workflow-optimization.release.json"
+            }
+          ],
+          "id": "project-hypo-framework-release-command-plan",
+          "stores": {
+            "releaseStore": ".omega/releases.json",
+            "workflowCommunicationPolicyStore": ".omega/workflow-communication-policies.json"
+          }
+        },
+        "source": "@omega/core/framework",
+        "workflowEvalSuites": 1,
+        "workflows": 1
+      }
+    },
+    "omegaSchemaArtifactKind": "framework_bundle",
+    "omegaSchemaVersion": "2026-05-25",
+    "signals": [
+      "research"
+    ],
+    "source": "omega.init"
+  },
+  "name": "Project-Hypo Framework Bundle",
+  "releaseArtifacts": [
+    {
+      "fingerprint": "fnv1a64:cd286d9a575193ec",
+      "id": "agent_spec_project-hypo-json",
+      "kind": "agent_spec",
+      "metadata": {
+        "agentId": "project-hypo",
+        "omega": {
+          "framework": {
+            "bundleId": "project-hypo-framework",
+            "contentType": "application/json"
+          }
+        }
+      },
+      "uri": "omega://framework/project-hypo-framework/agents/project-hypo.json"
+    },
+    {
+      "fingerprint": "fnv1a64:7a5b3ecdffdb2605",
+      "id": "workflow_project-hypo-workflow-json",
+      "kind": "workflow",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "project-hypo-framework",
+            "contentType": "application/json"
+          }
+        },
+        "workflowId": "project-hypo-workflow"
+      },
+      "uri": "omega://framework/project-hypo-framework/workflows/project-hypo-workflow.json"
+    },
+    {
+      "fingerprint": "fnv1a64:d6cd7f10ab1a7884",
+      "id": "eval_project-hypo-framework-project-hypo-agent-eval-json",
+      "kind": "eval",
+      "metadata": {
+        "evalSuiteId": "project-hypo-framework-project-hypo-agent-eval",
+        "evaluator": "agent",
+        "omega": {
+          "framework": {
+            "bundleId": "project-hypo-framework",
+            "contentType": "application/json"
+          }
+        }
+      },
+      "uri": "omega://framework/project-hypo-framework/evals/project-hypo-framework-project-hypo-agent-eval.json"
+    },
+    {
+      "fingerprint": "fnv1a64:ac208d914201af70",
+      "id": "eval_project-hypo-framework-project-hypo-workflow-workflow-eval-json",
+      "kind": "eval",
+      "metadata": {
+        "evalSuiteId": "project-hypo-framework-project-hypo-workflow-workflow-eval",
+        "evaluator": "workflow",
+        "omega": {
+          "framework": {
+            "bundleId": "project-hypo-framework",
+            "contentType": "application/json"
+          }
+        }
+      },
+      "uri": "omega://framework/project-hypo-framework/workflow-evals/project-hypo-framework-project-hypo-workflow-workflow-eval.json"
+    },
+    {
+      "fingerprint": "fnv1a64:6b54e6ca1c20017e",
+      "id": "custom_project-hypo-framework-project-hypo-agent-optimization-json",
+      "kind": "custom",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "project-hypo-framework",
+            "contentType": "application/json"
+          }
+        },
+        "optimizationPlanId": "project-hypo-framework-project-hypo-agent-optimization",
+        "optimizer": "agent"
+      },
+      "uri": "omega://framework/project-hypo-framework/optimizations/project-hypo-framework-project-hypo-agent-optimization.json"
+    },
+    {
+      "fingerprint": "fnv1a64:492585958b6d22c0",
+      "id": "custom_project-hypo-framework-project-hypo-workflow-workflow-optimization-json",
+      "kind": "custom",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "project-hypo-framework",
+            "contentType": "application/json"
+          }
+        },
+        "optimizationPlanId": "project-hypo-framework-project-hypo-workflow-workflow-optimization",
+        "optimizer": "workflow"
+      },
+      "uri": "omega://framework/project-hypo-framework/optimizations/project-hypo-framework-project-hypo-workflow-workflow-optimization.json"
+    }
+  ]
+}
