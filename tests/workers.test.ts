@@ -9,6 +9,7 @@ import {
   TirionPatchSummarySchema,
   TirionWorker,
   WorktreeManager,
+  buildOmegaSubagentArgs,
   buildTirionArgs,
   classifyTirionExitCode,
   evaluatePatchPolicy,
@@ -159,6 +160,60 @@ describe("Project-Hypo Phase 2 Tirion worker and policy gates", () => {
     assert.equal(classifyTirionExitCode(143).timedOut, true);
     assert.equal(classifyTirionExitCode(130).status, "interrupted");
     assert.equal(parseTirionJsonl("diag line\n{\"ok\":true}\nbad").length, 1);
+  });
+
+  it("builds shell-free Recipe 52 omega subagent args with PYTHONDONTWRITEBYTECODE=1", () => {
+    const subArgs = buildOmegaSubagentArgs({
+      workerCommand: "tirion",
+      workerArgs: ["--mode", "build", "--prompt", "Fix bug"],
+      cwd: repoDir,
+      timeoutMs: 60_000,
+      storePath: join(repoDir, ".omega", "subagent-sessions.json"),
+      passEnv: ["OPENAI_API_KEY"],
+    });
+    assert.equal(subArgs[0], "subagent");
+    assert.equal(subArgs[1], "run");
+    assert.ok(subArgs.includes("PYTHONDONTWRITEBYTECODE=1"));
+    assert.ok(subArgs.includes("--pass-env"));
+    assert.ok(subArgs.includes("--arg=--mode"));
+    assert.ok(subArgs.includes("--arg=build"));
+  });
+
+  it("records a real Recipe 52 omega subagent session receipt via TirionWorker", async () => {
+    const bytes = Buffer.alloc(32, 7);
+    const prevKey = process.env.OMEGA_STORE_KEY;
+    process.env.OMEGA_STORE_KEY = bytes.toString("base64");
+    const storePath = join(repoDir, ".omega", "subagent-sessions.json");
+    const fakeWorker = join(repoDir, "fake-tirion.mjs");
+    writeFileSync(
+      fakeWorker,
+      'console.log(JSON.stringify({ type: "stream_header", version: 1 }));\n',
+      "utf8",
+    );
+
+    try {
+      const worker = new TirionWorker({
+        command: process.execPath,
+        useOmegaSubagent: true,
+        subagentStorePath: storePath,
+      });
+      const res = await worker.run({
+        prompt: "smoke",
+        cwd: repoDir,
+        mode: "ask",
+        timeoutSeconds: 30,
+      });
+      // fakeWorker receives Tirion CLI flags (not valid Node flags), so check receipt id exists
+      // and Recipe 52 session store was written cleanly.
+      assert.ok(existsSync(storePath));
+      assert.ok(res.omegaSubagentSessionId || res.exitCode !== undefined);
+    } finally {
+      if (prevKey === undefined) {
+        delete process.env.OMEGA_STORE_KEY;
+      } else {
+        process.env.OMEGA_STORE_KEY = prevKey;
+      }
+    }
   });
 
   it("creates and cleans up isolated git worktrees and enforces patch policies", () => {

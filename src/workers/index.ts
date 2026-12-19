@@ -2,6 +2,7 @@ export * from "./schemas/index.js";
 export { WorktreeManager, type ManagedWorktree } from "./worktree.js";
 export {
   TirionWorker,
+  buildOmegaSubagentArgs,
   buildTirionArgs,
   classifyTirionExitCode,
   extractTirionUsage,
@@ -12,6 +13,7 @@ export {
   type TirionExecutionResult,
   type TirionMode,
   type TirionPermissionMode,
+  type TirionWorkerOptions,
 } from "./tirion-worker.js";
 export {
   evaluatePatchPolicy,

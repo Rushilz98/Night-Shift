@@ -449,6 +449,9 @@ export class SwarmDagExecutor {
         if (policy.omegaPatchRecordId) {
           artifacts.push(`omega-patch:${policy.omegaPatchRecordId}`);
         }
+        if (tirionRes.omegaSubagentSessionId) {
+          artifacts.push(`omega-subagent:${tirionRes.omegaSubagentSessionId}`);
+        }
         if (!policy.passed) {
           const violations = policy.findings.map((f) => f.message).join("; ");
           return {
@@ -493,7 +496,13 @@ export class SwarmDagExecutor {
         summary: payload.summary,
         keyFindings: payload.keyFindings,
         evidenceStatus: payload.evidenceStatus,
-        artifacts: [...payload.artifacts, ...artifacts],
+        artifacts: [
+          ...payload.artifacts,
+          ...artifacts,
+          ...(!worktree && tirionRes.omegaSubagentSessionId
+            ? [`omega-subagent:${tirionRes.omegaSubagentSessionId}`]
+            : []),
+        ],
         changedFiles,
         uncertainties: payload.uncertainties,
         recommendedNextSteps: payload.recommendedNextSteps,

@@ -54,6 +54,7 @@ export interface TirionExecutionResult<T = unknown> {
     cachedTokens: number;
     tokensSaved: number;
   };
+  omegaSubagentSessionId?: string;
   stderr: string;
 }
 
@@ -226,6 +227,67 @@ export function extractTirionUsage(
   return { inputTokens, outputTokens, cachedTokens, tokensSaved };
 }
 
+function resolveOmegaInvocation(): { bin: string; prefixArgs: string[] } {
+  if (process.platform === "win32") {
+    const appData = process.env.APPDATA ?? "";
+    const launchPath = join(
+      appData,
+      "npm",
+      "node_modules",
+      "@future-agi",
+      "omega",
+      "omega-launch.cjs",
+    );
+    if (existsSync(launchPath)) {
+      return { bin: process.execPath, prefixArgs: [launchPath] };
+    }
+  }
+  return { bin: "omega", prefixArgs: [] };
+}
+
+/**
+ * Builds shell-free `omega subagent run` arguments (Recipe 52) wrapping a worker command
+ * so Omega records a replayable supervised session receipt with `PYTHONDONTWRITEBYTECODE=1`.
+ */
+export function buildOmegaSubagentArgs(options: {
+  workerCommand: string;
+  workerArgs: string[];
+  cwd: string;
+  timeoutMs: number;
+  storePath: string;
+  passEnv?: string[];
+  inheritEnv?: boolean;
+}): string[] {
+  const args: string[] = [
+    "subagent",
+    "run",
+    "--command",
+    options.workerCommand,
+    "--cwd",
+    options.cwd,
+    "--timeout-ms",
+    String(options.timeoutMs),
+    "--store",
+    options.storePath,
+    "--env",
+    "PYTHONDONTWRITEBYTECODE=1",
+    "--task",
+    "Execute supervised worker invocation",
+    "--json",
+  ];
+
+  if (options.inheritEnv ?? false) {
+    args.push("--inherit-env");
+  }
+  for (const name of options.passEnv ?? []) {
+    args.push("--pass-env", name);
+  }
+  for (const workerArg of options.workerArgs) {
+    args.push(`--arg=${workerArg}`);
+  }
+  return args;
+}
+
 const defaultCommandExecutor: CommandExecutor = async (command, args, options) => {
   try {
     const { stdout, stderr } = await execFileAsync(command, args, {
@@ -233,6 +295,8 @@ const defaultCommandExecutor: CommandExecutor = async (command, args, options) =
       timeout: options.timeoutMs,
       maxBuffer: 10 * 1024 * 1024,
       encoding: "utf8",
+      // Prevent Python verification checks inside worktrees from creating binary `.pyc` diffs.
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
     });
     return { exitCode: 0, stdout, stderr };
   } catch (error) {
@@ -253,16 +317,36 @@ const defaultCommandExecutor: CommandExecutor = async (command, args, options) =
   }
 };
 
+export interface TirionWorkerOptions {
+  command?: string;
+  executor?: CommandExecutor;
+  /** Route invocations through Omega Recipe 52 `omega subagent run` for replayable session receipts. */
+  useOmegaSubagent?: boolean;
+  /** Session store path used when `useOmegaSubagent` is enabled. */
+  subagentStorePath?: string;
+  /** Optional host env var names explicitly forwarded when `useOmegaSubagent` is enabled. */
+  passEnv?: string[];
+  inheritEnv?: boolean;
+}
+
 /**
  * Headless wrapper for delegating bounded coding, planning, diagnosis, and review tasks to Tirion.
  */
 export class TirionWorker {
   private readonly command: string;
   private readonly executor: CommandExecutor;
+  private readonly useOmegaSubagent: boolean;
+  private readonly subagentStorePath?: string;
+  private readonly passEnv: string[];
+  private readonly inheritEnv: boolean;
 
-  constructor(options: { command?: string; executor?: CommandExecutor } = {}) {
+  constructor(options: TirionWorkerOptions = {}) {
     this.command = options.command ?? "tirion";
     this.executor = options.executor ?? defaultCommandExecutor;
+    this.useOmegaSubagent = options.useOmegaSubagent ?? false;
+    this.subagentStorePath = options.subagentStorePath;
+    this.passEnv = options.passEnv ?? [];
+    this.inheritEnv = options.inheritEnv ?? false;
   }
 
   async run<T = unknown>(
@@ -280,18 +364,56 @@ export class TirionWorker {
       writeFileSync(schemaPath, JSON.stringify(request.outputSchema, null, 2), "utf8");
     }
 
-    const args = buildTirionArgs(request, { schemaPath, resultPath, lastMessagePath });
+    const tirionArgs = buildTirionArgs(request, { schemaPath, resultPath, lastMessagePath });
     const start = Date.now();
     const timeoutMs = ((request.timeoutSeconds ?? 300) + 15) * 1000;
 
+    let runCommand = this.command;
+    let runArgs = tirionArgs;
+    if (this.useOmegaSubagent) {
+      const { bin, prefixArgs } = resolveOmegaInvocation();
+      const storePath =
+        this.subagentStorePath ?? join(request.cwd, ".omega", "subagent-sessions.json");
+      runCommand = bin;
+      runArgs = [
+        ...prefixArgs,
+        ...buildOmegaSubagentArgs({
+          workerCommand: this.command,
+          workerArgs: tirionArgs,
+          cwd: request.cwd,
+          timeoutMs,
+          storePath,
+          passEnv: this.passEnv,
+          inheritEnv: this.inheritEnv,
+        }),
+      ];
+    }
+
     try {
-      const output = await this.executor(this.command, args, {
+      const output = await this.executor(runCommand, runArgs, {
         cwd: request.cwd,
-        timeoutMs,
+        timeoutMs: this.useOmegaSubagent ? timeoutMs + 10_000 : timeoutMs,
       });
       const durationMs = Date.now() - start;
-      const classification = classifyTirionExitCode(output.exitCode);
-      const events = parseTirionJsonl(output.stdout);
+      let omegaSubagentSessionId: string | undefined;
+      let rawStdout = output.stdout;
+      let rawStderr = output.stderr;
+      let effectiveExitCode = output.exitCode;
+
+      if (this.useOmegaSubagent) {
+        const subagentReceipt = parseOmegaSubagentOutput(output.stdout);
+        if (subagentReceipt) {
+          omegaSubagentSessionId = subagentReceipt.sessionId;
+          rawStdout = subagentReceipt.stdout;
+          rawStderr = subagentReceipt.stderr || output.stderr;
+          if (subagentReceipt.exitCode !== undefined) {
+            effectiveExitCode = subagentReceipt.exitCode;
+          }
+        }
+      }
+
+      const classification = classifyTirionExitCode(effectiveExitCode);
+      const events = parseTirionJsonl(rawStdout);
 
       let resultJson: Record<string, unknown> | undefined;
       if (existsSync(resultPath)) {
@@ -311,7 +433,7 @@ export class TirionWorker {
       }
 
       return {
-        exitCode: output.exitCode,
+        exitCode: effectiveExitCode,
         ...classification,
         durationMs,
         events,
@@ -319,11 +441,36 @@ export class TirionWorker {
         resultJson,
         structuredOutput,
         usage: extractTirionUsage(resultJson, events),
-        stderr: output.stderr.trim(),
+        omegaSubagentSessionId,
+        stderr: rawStderr.trim(),
       };
     } finally {
       rmSync(scratchDir, { recursive: true, force: true });
     }
+  }
+}
+
+function parseOmegaSubagentOutput(rawStdout: string): {
+  sessionId?: string;
+  stdout: string;
+  stderr: string;
+  exitCode?: number;
+} | undefined {
+  try {
+    const parsed = JSON.parse(rawStdout) as {
+      subagentSession?: { id?: string };
+      result?: { stdout?: string; stderr?: string; exitCode?: number };
+      stdout?: string;
+      stderr?: string;
+      exitCode?: number;
+    };
+    const sessionId = parsed.subagentSession?.id;
+    const stdout = parsed.result?.stdout ?? parsed.stdout ?? "";
+    const stderr = parsed.result?.stderr ?? parsed.stderr ?? "";
+    const exitCode = parsed.result?.exitCode ?? parsed.exitCode;
+    return { sessionId, stdout, stderr, exitCode };
+  } catch {
+    return undefined;
   }
 }
 
