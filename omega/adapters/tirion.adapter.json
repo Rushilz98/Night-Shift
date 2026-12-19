@@ -1,0 +1,66 @@
+{
+  "protocol": "omega-delegated-worker-adapter-manifest/v0",
+  "createdAt": "2026-12-19T12:22:45.224Z",
+  "name": "Tirion Coding Worker (GPT 6 Luna)",
+  "runtimeKind": "code_worker",
+  "mode": "single_command",
+  "command": "tirion",
+  "args": [
+    "--build-base-model",
+    "gpt-6-luna",
+    "--mode",
+    "build",
+    "--format",
+    "jsonl",
+    "--prompt-permission-mode",
+    "allow-and-record",
+    "--ephemeral"
+  ],
+  "taskDelivery": "args",
+  "taskArgFlag": "--prompt",
+  "subagentRuntime": "code-agent",
+  "timeoutMs": 300000,
+  "roles": [
+    "implementer",
+    "reviewer",
+    "researcher"
+  ],
+  "capabilityRefs": [
+    "code_edit",
+    "code_review",
+    "test_execution",
+    "shell"
+  ],
+  "toolRefs": [],
+  "envVarRefs": [
+    "OPENAI_API_KEY",
+    "TIRION_OPENAI_KEY"
+  ],
+  "secretRefs": [
+    "OPENAI_API_KEY",
+    "TIRION_OPENAI_KEY"
+  ],
+  "supportsStreaming": true,
+  "supportsResume": false,
+  "supportsReview": true,
+  "evidenceContract": {
+    "transcriptPolicy": "redacted_replay_ref",
+    "releaseGate": "delegated_work_evidence",
+    "reviewRequired": true,
+    "mergeRequired": true,
+    "restCycleRequired": true,
+    "expectedEvidence": [
+      "tirion_jsonl_stream",
+      "patch_capture",
+      "patch_policy_eval",
+      "code_review_receipt"
+    ]
+  },
+  "metadata": {
+    "project": "Project-Hypo",
+    "provider": "openai",
+    "model": "gpt-6-luna"
+  },
+  "adapterId": "tirion-gpt-6-luna",
+  "fingerprint": "554606bfe0044dc317ef6b4dc3d6a0030fd6c7a3775ba89983123a2fe1b0afe7"
+}
