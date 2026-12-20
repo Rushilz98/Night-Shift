@@ -154,11 +154,10 @@ export function buildSpawnedAgentPrompt(
   maxUpstreamContextChars: number,
 ): string {
   const sections: string[] = [
-    `<role id="${agent.id}">${agent.role}</role>`,
-    "<context>",
+    `# Specialist Task: ${agent.role} (${agent.id})`,
+    "## Context",
     `Primary research objective: ${objective.title}`,
     objective.description,
-    "</context>",
     "",
     "<assignment>",
     `Mission: ${agent.objective}`,
@@ -222,10 +221,11 @@ export function buildSpawnedAgentPrompt(
     "- Be concise and high-signal; cite specific evidence for every claim.",
     "</constraints>",
     "",
-    "<output_contract>",
-    "Respond with ONLY valid JSON matching this schema (no extra prose outside JSON):",
+    "## Output Format",
+    "Include a single ```json ... ``` block matching this schema (our parser extracts it automatically):",
+    "```json",
     '{"summary":"concise conclusion","keyFindings":["evidence-backed item"],"evidenceStatus":"verified|hypothesis|assumption|inconclusive","artifacts":["file or ref"],"uncertainties":["open question or blocker"],"recommendedNextSteps":["concrete next action"],"confidence":0.0}',
-    "</output_contract>",
+    "```",
   );
 
   return sections.join("\n");

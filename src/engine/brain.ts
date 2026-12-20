@@ -276,19 +276,37 @@ export class ResearchBrain {
     schema: z.ZodType<T, z.ZodTypeDef, unknown>,
     options: { maxTurns?: number } = {},
   ): Promise<{ value: T; response: BrainResponse }> {
-    const response = await this.ask(prompt, cwd, options);
-    if (response.exitCode !== 0) {
-      const detail = (
-        response.stderr.trim() ||
-        response.text.trim() ||
-        response.rawStdout.trim()
-      ).slice(0, 800);
-      throw new Error(
-        `ResearchBrain (${this.backend}) failed with exit ${response.exitCode}: ${detail || "(no output)"}`,
-      );
+    let lastError: unknown;
+    let activePrompt = prompt;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      const response = await this.ask(activePrompt, cwd, options);
+      if (response.exitCode !== 0) {
+        const detail = (
+          response.stderr.trim() ||
+          response.text.trim() ||
+          response.rawStdout.trim()
+        ).slice(0, 800);
+        throw new Error(
+          `ResearchBrain (${this.backend}) failed with exit ${response.exitCode}: ${detail || "(no output)"}`,
+        );
+      }
+      try {
+        const rawJson = extractJsonFromText(response.text);
+        const value = schema.parse(rawJson);
+        return { value, response };
+      } catch (err) {
+        lastError = err;
+        if (attempt === 1) {
+          activePrompt = [
+            prompt,
+            "",
+            "---",
+            `Your previous reply could not be parsed (${err instanceof Error ? err.message : String(err)}).`,
+            "Please include a single valid ```json ... ``` code block matching the requested schema.",
+          ].join("\n");
+        }
+      }
     }
-    const rawJson = extractJsonFromText(response.text);
-    const value = schema.parse(rawJson);
-    return { value, response };
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
 }

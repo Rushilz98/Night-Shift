@@ -131,7 +131,7 @@ describe("Project-Hypo Phase 3.5 dynamic DAG agent swarm", () => {
 
     const brain = new ResearchBrain({
       transport: async (req) => {
-        const match = /<role id="([^"]+)">/.exec(req.prompt);
+        const match = /# Specialist Task: .+ \(([^)]+)\)/.exec(req.prompt);
         const id = match?.[1] ?? "unknown";
         receivedPrompts.set(id, req.prompt);
         const start = Date.now() - t0;
@@ -436,7 +436,7 @@ describe("Project-Hypo Phase 3.5 dynamic DAG agent swarm", () => {
 
     const brain = new ResearchBrain({
       transport: async (req) => {
-        if (req.prompt.includes("<lifecycle_controls>")) {
+        if (req.prompt.includes("Execution Plan Request")) {
           planCallCount += 1;
           if (planCallCount === 1) {
             return {
@@ -526,7 +526,7 @@ describe("Project-Hypo Phase 3.5 dynamic DAG agent swarm", () => {
         }
 
         if (req.prompt.includes("Post-Cycle Review")) {
-          if (req.prompt.includes('current="1"')) {
+          if (req.prompt.includes("— Cycle 1 of")) {
             return {
               exitCode: 0,
               text: JSON.stringify({
@@ -569,7 +569,7 @@ describe("Project-Hypo Phase 3.5 dynamic DAG agent swarm", () => {
           };
         }
 
-        const id = /<role id="([^"]+)">/.exec(req.prompt)?.[1] ?? "agent";
+        const id = /# Specialist Task: .+ \(([^)]+)\)/.exec(req.prompt)?.[1] ?? "agent";
         spawnedIds.push(id);
         return {
           exitCode: 0,
