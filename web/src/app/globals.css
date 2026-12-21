@@ -1,0 +1,130 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #333333;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4A4A4A;
+}
+
+@keyframes hypo-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hypo-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes hypo-dot-wave {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes hypo-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.anim-enter {
+  animation: hypo-enter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-shimmer-text {
+  background: linear-gradient(90deg, #737373 0%, #f5f5f5 45%, #737373 90%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hypo-shimmer 2.2s linear infinite;
+}
+
+.anim-dot-wave {
+  animation: hypo-dot-wave 1.1s ease-in-out infinite;
+}
+
+.anim-bob {
+  animation: hypo-bob 1.5s ease-in-out infinite;
+}
+
+@keyframes hypo-badge-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-160px) rotate(-14deg) scale(0.92);
+  }
+  38% {
+    opacity: 1;
+    transform: translateY(16px) rotate(8deg) scale(1.01);
+  }
+  62% {
+    transform: translateY(-8px) rotate(-4.5deg) scale(1);
+  }
+  80% {
+    transform: translateY(3px) rotate(2deg) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes hypo-badge-sway {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(1.4deg);
+  }
+  75% {
+    transform: rotate(-1.4deg);
+  }
+}
+
+.anim-badge-drop {
+  transform-origin: top center;
+  animation:
+    hypo-badge-drop 1.05s cubic-bezier(0.22, 1, 0.36, 1) both,
+    hypo-badge-sway 4.8s ease-in-out 1.05s infinite;
+}

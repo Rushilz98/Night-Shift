@@ -11,6 +11,7 @@ venv/
 # Build outputs
 dist/
 build/
+.next/
 *.tsbuildinfo
 
 # Secrets & environment (NEVER commit!)

@@ -6,6 +6,8 @@
     "start": "tsx quickstart.ts",
     "build:studio": "tsc -p tsconfig.studio.json",
     "studio": "npm run build:studio && omega dev --reload off",
+    "ui:dev": "npm --prefix web run dev",
+    "ui:build": "npm --prefix web run build",
     "mcp": "node dist/src/mcp/server.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/**/*.test.ts",
