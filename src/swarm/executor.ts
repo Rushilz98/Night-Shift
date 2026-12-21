@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ResearchBrain } from "../engine/brain.js";
 import type { NightShiftLogger } from "../logging/night-shift-logger.js";
@@ -32,6 +33,8 @@ export interface SwarmExecutorOptions {
   brain: ResearchBrain;
   worker: TirionWorker;
   worktreeManager?: WorktreeManager;
+  /** Existing preserved worktrees keyed by agentId so reused agents continue in their prior worktree. */
+  getPriorWorktrees?: () => Record<string, ManagedWorktree>;
   /** Invoke Omega's native `delegated-work patch-capture` + `patch-policy-eval` receipt gate (default: true). */
   useOmegaPatchGate?: boolean;
   logger: NightShiftLogger;
@@ -366,7 +369,20 @@ export class SwarmDagExecutor {
     let preserveWorktree = false;
     try {
       if (requiresIsolation && this.opts.worktreeManager) {
-        worktree = this.opts.worktreeManager.create(`swarm-c${cycle.cycle}-${agent.id}`);
+        const reused = this.opts.getPriorWorktrees?.()[agent.id];
+        if (reused && existsSync(reused.path)) {
+          worktree = reused;
+          preserveWorktree = true;
+          this.opts.logger.log({
+            phase: "swarm",
+            agent: agent.id,
+            severity: "info",
+            event: "worktree_reused",
+            message: `Reusing existing worktree ${reused.path} (${reused.branch}) for ${agent.id}`,
+          });
+        } else {
+          worktree = this.opts.worktreeManager.create(`swarm-c${cycle.cycle}-${agent.id}`);
+        }
       }
       const cwd = worktree?.path ?? this.opts.rootDir;
 
@@ -461,15 +477,36 @@ export class SwarmDagExecutor {
           artifacts.push(`worktree:${worktree.path}`);
           artifacts.push(`branch:${worktree.branch}`);
           try {
+            const parts: string[] = [];
             const rawDiff = execFileSync("git", ["diff", "--", ...changedFiles], {
               cwd: worktree.path,
               encoding: "utf8",
               timeout: 8000,
               windowsHide: true,
             }).trim();
-            if (rawDiff) {
+            if (rawDiff) parts.push(rawDiff);
+
+            // Include untracked non-ignored files (e.g. new scripts like experiments/sweep_lambda.py)
+            const untrackedRaw = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], {
+              cwd: worktree.path,
+              encoding: "utf8",
+              timeout: 5000,
+              windowsHide: true,
+            }).trim();
+            const untrackedFiles = untrackedRaw
+              ? untrackedRaw.split(/\r?\n/).map((f) => f.trim()).filter(Boolean)
+              : [];
+            for (const rel of untrackedFiles.slice(0, 6)) {
+              const abs = join(worktree.path, rel);
+              if (!existsSync(abs)) continue;
+              const body = readFileSync(abs, "utf8").slice(0, 4000);
+              parts.push(`--- /dev/null\n+++ b/${rel}\n${body}`);
+            }
+
+            if (parts.length > 0) {
+              const combined = parts.join("\n\n");
               const clipped =
-                rawDiff.length > 3500 ? `${rawDiff.slice(0, 3500)}\n... (diff truncated)` : rawDiff;
+                combined.length > 12000 ? `${combined.slice(0, 12000)}\n... (diff truncated)` : combined;
               artifacts.push(`patch-diff:\n${clipped}`);
             }
           } catch {

@@ -33,6 +33,8 @@ import { AgentBadgePanel } from "@/components/AgentBadgePanel";
 import { FolderPickerPill } from "@/components/FolderPickerPill";
 import { ApprovalModePill, type ApprovalMode } from "@/components/ApprovalModePill";
 import { ApprovalCard } from "@/components/ApprovalCard";
+import { AttachMenuButton, type UploadedAttachment } from "@/components/AttachMenuButton";
+// import { MorningReportCard } from "@/components/MorningReportCard";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
 import { applyLiveSnapshotToTurn, type LiveRunSnapshot } from "@/lib/live-run";
 
@@ -50,9 +52,13 @@ export default function HomePage() {
   const [folderError, setFolderError] = useState(false);
   const [runMode, setRunMode] = useState<"live" | "demo">("live");
   const [planner, setPlanner] = useState<"codex" | "claude">("codex");
-  const [activeRunId, setActiveRunId] = useState("r1");
+  const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [isChatStreaming, setIsChatStreaming] = useState(false);
+  const chatAbortRef = useRef<AbortController | null>(null);
+  const [activeRunId, setActiveRunId] = useState("");
   const [turns, setTurns] = useState<DemoTurn[]>([]);
-  const [runs, setRuns] = useState<RunItem[]>(INITIAL_RUNS);
+  const [runs, setRuns] = useState<RunItem[]>([]);
   const [sidePanel, setSidePanel] = useState<{
     kind: "badge" | "window";
     turnId: string;
@@ -63,6 +69,50 @@ export default function HomePage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<number[]>([]);
   const sourcesRef = useRef<EventSource[]>([]);
+  const hydratedChatRef = useRef(false);
+
+  // Restore last target folder and chat thread on reload
+  useEffect(() => {
+    try {
+      const savedFolder = window.localStorage.getItem("hypo-last-folder") || "";
+      if (savedFolder && !targetFolder) {
+        setTargetFolder(savedFolder);
+      }
+      const key = `hypo-chat-turns:${savedFolder || "global"}`;
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTurns(parsed as DemoTurn[]);
+        }
+      }
+    } catch {
+      // Ignore corrupt localStorage
+    } finally {
+      hydratedChatRef.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist normal chat & active thread automatically across refreshes
+  useEffect(() => {
+    if (!hydratedChatRef.current) return;
+    try {
+      const folder = targetFolder.trim();
+      if (folder) {
+        window.localStorage.setItem("hypo-last-folder", folder);
+      }
+      const key = `hypo-chat-turns:${folder || "global"}`;
+      if (turns.length === 0) {
+        window.localStorage.removeItem(key);
+      } else {
+        // Keep last 40 turns so localStorage never overflows
+        window.localStorage.setItem(key, JSON.stringify(turns.slice(-40)));
+      }
+    } catch {
+      // Ignore quota errors
+    }
+  }, [turns, targetFolder]);
 
   useEffect(() => {
     return () => {
@@ -82,14 +132,22 @@ export default function HomePage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [turns.length]);
 
-  // Load real saved runs from disk whenever a target folder is selected in Live mode
-  useEffect(() => {
-    if (runMode !== "live" || !targetFolder.trim()) return;
-    let cancelled = false;
-    void fetch(`/api/runs/list?targetFolder=${encodeURIComponent(targetFolder.trim())}`)
+  function refreshSavedRuns(folder = targetFolder) {
+    if (runMode === "demo") {
+      setRuns(INITIAL_RUNS);
+      return;
+    }
+    if (!folder.trim()) {
+      setRuns([]);
+      return;
+    }
+    void fetch(`/api/runs/list?targetFolder=${encodeURIComponent(folder.trim())}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { ok?: boolean; runs?: Array<{ runId: string; title: string; status: string }> } | null) => {
-        if (cancelled || !data?.ok || !Array.isArray(data.runs)) return;
+        if (!data?.ok || !Array.isArray(data.runs)) {
+          setRuns([]);
+          return;
+        }
         const mapped: RunItem[] = data.runs.map((item) => ({
           id: item.runId,
           title: item.title,
@@ -98,19 +156,46 @@ export default function HomePage() {
               ? "success"
               : item.status === "failed" || item.status === "aborted"
                 ? "error"
-                : item.status === "paused_decision"
+                : item.status === "paused_decision" || item.status === "interrupted"
                   ? "warning"
                   : "running",
           group: "Today",
         }));
-        if (mapped.length > 0) setRuns(mapped);
+        setRuns(mapped);
       })
       .catch(() => {
         // API server may not be started yet
       });
-    return () => {
-      cancelled = true;
-    };
+  }
+
+  async function handleDeleteRun(runId: string) {
+    if (runMode === "demo") {
+      setRuns((prev) => prev.filter((r) => r.id !== runId));
+      return;
+    }
+    if (!targetFolder.trim()) return;
+    try {
+      const res = await fetch(
+        `/api/runs/${encodeURIComponent(runId)}?targetFolder=${encodeURIComponent(targetFolder.trim())}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) return;
+      setRuns((prev) => prev.filter((r) => r.id !== runId));
+      if (activeRunId === runId) {
+        clearTimers();
+        setActiveRunId("");
+        setTurns([]);
+        setSidePanel(null);
+      }
+    } catch {
+      // Ignore transient delete error
+    }
+  }
+
+  // Load real saved runs from disk whenever mode or target folder changes
+  useEffect(() => {
+    refreshSavedRuns(targetFolder);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runMode, targetFolder]);
 
   function attachLiveStream(turnId: string, runId: string, sidebarRunId: string) {
@@ -179,6 +264,8 @@ export default function HomePage() {
       );
       if (!res.ok) return;
       const snap = (await res.json()) as LiveRunSnapshot;
+      if (snap.approvalMode) setApprovalMode(snap.approvalMode);
+      if (snap.planner) setPlanner(snap.planner);
       const turnId = `loaded-${snap.runId}`;
       const baseTurn: DemoTurn = {
         id: turnId,
@@ -244,6 +331,11 @@ export default function HomePage() {
     setTurns([]);
     setSidePanel(null);
     setObjective("");
+    try {
+      window.localStorage.removeItem(`hypo-chat-turns:${targetFolder.trim() || "global"}`);
+    } catch {
+      // Ignore storage error
+    }
     inputRef.current?.focus();
   }
 
@@ -475,27 +567,101 @@ export default function HomePage() {
   }
 
   function buildHistoryPayload() {
-    return turns.slice(-6).map((t) => ({
-      prompt: t.prompt,
-      summary: t.leadText || t.swarmLeadText || "",
-      changedFiles: t.subagents.flatMap((a) =>
-        (a.briefLines ?? [])
-          .filter((l) => l.startsWith("Changed files: "))
-          .flatMap((l) => l.replace("Changed files: ", "").split(",").map((s) => s.trim())),
-      ),
-    }));
+    return turns.slice(-6).map((t) => {
+      const waveSummaries = (t.waves ?? [])
+        .flatMap((w) => [
+          ...w.agents.flatMap((a) => {
+            if (a.state !== "done") return [];
+            const lines: string[] = [];
+            if (a.task) lines.push(`${a.name}: ${a.task}`);
+            const findingsEntry = (a.liveEntries ?? []).find(
+              (e) => e.type === "tool" && e.label.startsWith("Findings"),
+            );
+            if (findingsEntry && findingsEntry.type === "tool" && findingsEntry.output) {
+              lines.push(`${a.name} findings:\n${findingsEntry.output.slice(0, 900)}`);
+            }
+            return lines;
+          }),
+          ...(w.reflection ? [`Wave ${w.index} summary: ${w.reflection}`] : []),
+        ]);
+      const summaryParts = [
+        waveSummaries.length > 0 ? waveSummaries.join("\n") : (t.leadText || t.swarmLeadText || ""),
+      ];
+      return {
+        prompt: t.prompt,
+        summary: summaryParts.filter(Boolean).join("\n"),
+        changedFiles: t.subagents.flatMap((a) =>
+          (a.briefLines ?? [])
+            .filter((l) => l.startsWith("Changed files: "))
+            .flatMap((l) => l.replace("Changed files: ", "").split(",").map((s) => s.trim())),
+        ),
+      };
+    });
   }
 
-  function looksLikeEditOrAction(text: string): boolean {
-    return /\b(edit|fix|change|modify|patch|update|add|remove|delete|refactor|run|test|train|eval|implement|build|create|write)\b/i.test(
-      text,
-    );
+  async function handleFilesSelected(files: FileList) {
+    setUploadingFiles(true);
+    try {
+      const uploaded: UploadedAttachment[] = [];
+      for (const file of Array.from(files)) {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        const contentBase64 = btoa(binary);
+        const res = await fetch("/api/uploads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            contentBase64,
+            targetFolder: targetFolder.trim(),
+          }),
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as UploadedAttachment & { ok?: boolean };
+        if (data.ok) uploaded.push(data);
+      }
+      if (uploaded.length > 0) {
+        setAttachments((prev) => [...prev, ...uploaded]);
+      }
+    } finally {
+      setUploadingFiles(false);
+    }
   }
 
-  async function launchFollowUpChat(promptText: string) {
-    const turnId = `chat-${Date.now()}`;
+  async function sendLiveMessage(promptText: string, attached: UploadedAttachment[] = []) {
+    const turnId = `t-${Date.now()}`;
     const folderForRun = targetFolder.trim();
     const history = buildHistoryPayload();
+    const resumableTurn = [...turns]
+      .reverse()
+      .find(
+        (t) =>
+          t.liveRunId &&
+          (t.thinkingTitle.toLowerCase().includes("stopped") ||
+            t.thinkingTitle.toLowerCase().includes("interrupted") ||
+            t.leadText.startsWith("Run failed:")),
+      );
+    const runningTurn = [...turns]
+      .reverse()
+      .find(
+        (t) =>
+          t.liveRunId &&
+          !t.thinkingDone &&
+          t.swarmStatus !== "done" &&
+          !t.leadText.startsWith("Run failed:"),
+      ) ?? [...turns]
+      .reverse()
+      .find(
+        (t) =>
+          t.liveRunId &&
+          t.swarmStatus === "running" &&
+          !t.leadText.startsWith("Run failed:"),
+      );
 
     setTurns((prev) => [
       ...prev,
@@ -503,8 +669,8 @@ export default function HomePage() {
         id: turnId,
         targetFolder: folderForRun,
         prompt: promptText,
-        thinkingTitle: "Replying with chat context…",
-        thinkingLines: ["Reading prior conversation context…"],
+        thinkingTitle: "Thinking…",
+        thinkingLines: ["Deciding whether to answer directly or launch agents…"],
         thinkingOpen: false,
         thinkingDone: false,
         leadText: "",
@@ -520,34 +686,257 @@ export default function HomePage() {
       },
     ]);
 
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
+    setIsChatStreaming(true);
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
         body: JSON.stringify({
           targetFolder: folderForRun,
           message: promptText,
           planner,
           history,
+          attachments: attached,
+          resumableRunId: resumableTurn?.liveRunId,
+          resumableRunSummary: resumableTurn?.prompt,
+          activeRunId: runningTurn?.liveRunId,
+          activeRunSummary: runningTurn?.prompt,
+          stream: true,
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; reply?: string; error?: string };
+
+      const contentType = res.headers.get("content-type") || "";
+      if (res.ok && contentType.includes("text/event-stream") && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let sseBuf = "";
+        let streamed = "";
+        let finalEvent: {
+          ok?: boolean;
+          action?: "reply" | "launch_swarm" | "resume_swarm" | "stop_swarm";
+          runId?: string;
+          reply?: string;
+          error?: string;
+        } | null = null;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          sseBuf += decoder.decode(value, { stream: true });
+          const frames = sseBuf.split("\n\n");
+          sseBuf = frames.pop() ?? "";
+          for (const frame of frames) {
+            const lines = frame.split("\n");
+            let eventName = "message";
+            let dataLine = "";
+            for (const ln of lines) {
+              if (ln.startsWith("event:")) eventName = ln.slice(6).trim();
+              else if (ln.startsWith("data:")) dataLine += ln.slice(5).trim();
+            }
+            if (!dataLine) continue;
+            const payload = JSON.parse(dataLine) as {
+              text?: string;
+              title?: string;
+              line?: string;
+              ok?: boolean;
+              action?: "reply" | "launch_swarm" | "resume_swarm" | "stop_swarm";
+              runId?: string;
+              reply?: string;
+              error?: string;
+            };
+            if (eventName === "status") {
+              setTurns((prev) =>
+                prev.map((t) =>
+                  t.id === turnId
+                    ? {
+                        ...t,
+                        thinkingDone: false,
+                        thinkingTitle: payload.title || "Searching web…",
+                        thinkingLines: payload.line ? [payload.line] : t.thinkingLines,
+                      }
+                    : t,
+                ),
+              );
+            } else if (eventName === "delta" && payload.text) {
+              streamed += payload.text;
+              setTurns((prev) =>
+                prev.map((t) =>
+                  t.id === turnId
+                    ? {
+                        ...t,
+                        thinkingDone: true,
+                        thinkingTitle: "Answered directly",
+                        thinkingLines: [],
+                        leadText: streamed,
+                      }
+                    : t,
+                ),
+              );
+            } else if (eventName === "done" || eventName === "error") {
+              finalEvent = payload;
+            }
+          }
+        }
+
+        if (!finalEvent || finalEvent.ok === false) {
+          setTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? {
+                    ...t,
+                    thinkingDone: true,
+                    thinkingTitle: "Reply failed",
+                    thinkingLines: [],
+                    leadText: `Error: ${finalEvent?.error || "Could not get reply from Omega."}`,
+                  }
+                : t,
+            ),
+          );
+          return;
+        }
+        if (finalEvent.action === "stop_swarm" && finalEvent.runId) {
+          setRuns((prev) => prev.map((r) => (r.id === finalEvent!.runId ? { ...r, status: "warning" } : r)));
+          setTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? {
+                    ...t,
+                    thinkingDone: true,
+                    thinkingTitle: "Stop requested",
+                    thinkingLines: [],
+                    leadText: finalEvent?.reply || "Stopping the active agent swarm cleanly.",
+                  }
+                : t,
+            ),
+          );
+          return;
+        }
+        if (finalEvent.action === "resume_swarm" && resumableTurn?.liveRunId) {
+          const maxWave = (resumableTurn.waves ?? []).reduce((m, w) => Math.max(m, w.index), 0);
+          setTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? {
+                    ...t,
+                    thinkingDone: true,
+                    thinkingTitle: "Resumed from checkpoint",
+                    thinkingLines: [],
+                    resumedFromTurnId: resumableTurn.id,
+                    resumeAfterWave: maxWave,
+                    leadText: `Resuming agent swarm \`${resumableTurn.liveRunId}\` from checkpoint.`,
+                  }
+                : t,
+            ),
+          );
+          await handleResumeRun(resumableTurn.id, resumableTurn.liveRunId);
+          return;
+        }
+        if (finalEvent.action === "launch_swarm") {
+          await launchLiveTurn(promptText, turnId, attached);
+          return;
+        }
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === turnId
+              ? {
+                  ...t,
+                  thinkingDone: true,
+                  thinkingTitle: "Answered directly",
+                  thinkingLines: [],
+                  leadText: finalEvent?.reply || streamed || "Done.",
+                }
+              : t,
+          ),
+        );
+        return;
+      }
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        action?: "reply" | "launch_swarm" | "resume_swarm";
+        runId?: string;
+        reply?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === turnId
+              ? {
+                  ...t,
+                  thinkingDone: true,
+                  thinkingTitle: "Reply failed",
+                  thinkingLines: [],
+                  leadText: `Error: ${data.error || "Could not get reply from Omega."}`,
+                }
+              : t,
+          ),
+        );
+        return;
+      }
+
+      if (data.action === "resume_swarm" && resumableTurn?.liveRunId) {
+        const maxWave = (resumableTurn.waves ?? []).reduce((m, w) => Math.max(m, w.index), 0);
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === turnId
+              ? {
+                  ...t,
+                  thinkingDone: true,
+                  thinkingTitle: "Resumed from checkpoint",
+                  thinkingLines: [],
+                  resumedFromTurnId: resumableTurn.id,
+                  resumeAfterWave: maxWave,
+                  leadText: `Resuming agent swarm \`${resumableTurn.liveRunId}\` from checkpoint.`,
+                }
+              : t,
+          ),
+        );
+        await handleResumeRun(resumableTurn.id, resumableTurn.liveRunId);
+        return;
+      }
+
+      if (data.action === "launch_swarm") {
+        await launchLiveTurn(promptText, turnId, attached);
+        return;
+      }
+
       setTurns((prev) =>
         prev.map((t) =>
           t.id === turnId
             ? {
                 ...t,
                 thinkingDone: true,
-                thinkingTitle: data.ok ? "Answered directly" : "Reply failed",
+                thinkingTitle: "Answered directly",
                 thinkingLines: [],
-                leadText: data.ok
-                  ? data.reply || "Done."
-                  : `Error: ${data.error || "Could not get reply from Omega."}`,
+                leadText: data.reply || "Done.",
               }
             : t,
         ),
       );
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === turnId
+              ? {
+                  ...t,
+                  thinkingDone: true,
+                  thinkingTitle: "Stopped",
+                  thinkingLines: [],
+                }
+              : t,
+          ),
+        );
+        return;
+      }
       setTurns((prev) =>
         prev.map((t) =>
           t.id === turnId
@@ -555,16 +944,26 @@ export default function HomePage() {
                 ...t,
                 thinkingDone: true,
                 thinkingTitle: "API bridge unreachable",
+                thinkingLines: [],
                 leadText: "Could not reach http://127.0.0.1:4177.",
               }
             : t,
         ),
       );
+    } finally {
+      if (chatAbortRef.current === controller) {
+        chatAbortRef.current = null;
+      }
+      setIsChatStreaming(false);
     }
   }
 
-  async function launchLiveTurn(promptText: string) {
-    const turnId = `t-${Date.now()}`;
+  async function launchLiveTurn(
+    promptText: string,
+    existingTurnId?: string,
+    attached: UploadedAttachment[] = [],
+  ) {
+    const turnId = existingTurnId ?? `t-${Date.now()}`;
     const shortTitle = promptText.length > 42 ? `${promptText.slice(0, 42)}...` : promptText;
     const folderForRun = targetFolder.trim();
     const tempRunId = `live-${Date.now()}`;
@@ -577,28 +976,44 @@ export default function HomePage() {
     ]);
     setActiveRunId(tempRunId);
 
-    setTurns((prev) => [
-      ...prev,
-      {
-        id: turnId,
-        targetFolder: folderForRun,
-        prompt: promptText,
-        thinkingTitle: "Starting Omega orchestrator…",
-        thinkingLines: [`Connecting to ${folderForRun}…`],
-        thinkingOpen: true,
-        thinkingDone: false,
-        leadText: "",
-        timelineSteps: [],
-        timelineVisibleCount: 0,
-        expandedStepId: null,
-        visibleCount: 0,
-        swarmLeadText: "",
-        swarmVisibleCount: 0,
-        swarmStatus: "assigning",
-        subagents: [],
-        expandedAgentId: null,
-      },
-    ]);
+    if (existingTurnId) {
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === existingTurnId
+            ? {
+                ...t,
+                thinkingTitle: "Starting Omega orchestrator…",
+                thinkingLines: [`Connecting to ${folderForRun}…`],
+                thinkingOpen: true,
+                thinkingDone: false,
+              }
+            : t,
+        ),
+      );
+    } else {
+      setTurns((prev) => [
+        ...prev,
+        {
+          id: turnId,
+          targetFolder: folderForRun,
+          prompt: promptText,
+          thinkingTitle: "Starting Omega orchestrator…",
+          thinkingLines: [`Connecting to ${folderForRun}…`],
+          thinkingOpen: true,
+          thinkingDone: false,
+          leadText: "",
+          timelineSteps: [],
+          timelineVisibleCount: 0,
+          expandedStepId: null,
+          visibleCount: 0,
+          swarmLeadText: "",
+          swarmVisibleCount: 0,
+          swarmStatus: "assigning",
+          subagents: [],
+          expandedAgentId: null,
+        },
+      ]);
+    }
 
     try {
       const res = await fetch("/api/runs/start", {
@@ -611,6 +1026,7 @@ export default function HomePage() {
           approvalMode,
           planner,
           history,
+          attachments: attached,
           maxCycles: approvalMode === "auto" ? 999 : 20,
           maxAgentsPerCycle: approvalMode === "auto" ? 24 : isFollowUp ? 6 : 12,
         }),
@@ -643,8 +1059,32 @@ export default function HomePage() {
           window.clearInterval(pollTimer);
           return;
         }
-        void fetch(`/api/runs/${encodeURIComponent(data.runId!)}/status`)
-          .then((r) => (r.ok ? r.json() : null))
+        const qs = folderForRun ? `?targetFolder=${encodeURIComponent(folderForRun)}` : "";
+        void fetch(`/api/runs/${encodeURIComponent(data.runId!)}/status${qs}`)
+          .then(async (r) => {
+            if (r.status === 404) {
+              finished = true;
+              window.clearInterval(pollTimer);
+              es.close();
+              setTurns((prev) =>
+                prev.map((t) =>
+                  t.id === turnId
+                    ? {
+                        ...t,
+                        thinkingDone: true,
+                        thinkingTitle: "Interrupted — checkpoint saved",
+                        swarmStatus: "done",
+                      }
+                    : t,
+                ),
+              );
+              setRuns((prev) =>
+                prev.map((run) => (run.id === tempRunId ? { ...run, status: "warning" } : run)),
+              );
+              return null;
+            }
+            return r.ok ? r.json() : null;
+          })
           .then((snap) => {
             if (!snap || !snap.runId) return;
             setTurns((prev) =>
@@ -662,7 +1102,7 @@ export default function HomePage() {
             }
           })
           .catch(() => {
-            // Keep retrying while run is active
+            // Keep retrying while backend comes back online
           });
       }, 2500);
       timersRef.current.push(pollTimer);
@@ -719,14 +1159,12 @@ export default function HomePage() {
       return;
     }
     setFolderError(false);
+    const pendingAttachments = attachments;
+    setAttachments([]);
     setObjective("");
     if (runMode === "live") {
-      // On follow-up messages: answer questions directly from context; keep edits focused (no redundant full swarm)
-      if (turns.length > 0 && !looksLikeEditOrAction(trimmed)) {
-        void launchFollowUpChat(trimmed);
-      } else {
-        void launchLiveTurn(trimmed);
-      }
+      // Let Omega itself decide whether to reply directly or launch the agent swarm (no regex/string matching)
+      void sendLiveMessage(trimmed, pendingAttachments);
     } else {
       launchDemoTurn(trimmed);
     }
@@ -879,18 +1317,41 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 px-1">
+          {attachments.map((att, idx) => (
+            <span
+              key={`${att.savedPath}-${idx}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-secondary px-2.5 py-0.5 font-mono text-[11px] text-text-primary"
+            >
+              <span className="max-w-[160px] truncate">{att.name}</span>
+              <span className="text-text-secondary">
+                {att.bytes >= 1024 * 1024
+                  ? `${(att.bytes / (1024 * 1024)).toFixed(1)} MB`
+                  : `${Math.max(1, Math.round(att.bytes / 1024))} KB`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                className="text-text-secondary hover:text-text-primary ml-0.5"
+                title="Remove attachment"
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <form
         onSubmit={handleSubmit}
         className="w-full bg-surface-secondary border border-border-subtle rounded-full px-space-3 py-2 flex items-center gap-space-2 focus-within:border-primary transition-colors duration-state-change"
       >
-        <button
-          type="button"
-          onClick={() => setFolderPickerOpen((v) => !v)}
-          title="Choose target repository folder"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors duration-state-change shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
+        <AttachMenuButton
+          direction={turns.length === 0 ? "down" : "up"}
+          busy={uploadingFiles}
+          onFilesSelected={(files) => void handleFilesSelected(files)}
+          onPickFolder={() => setFolderPickerOpen(true)}
+        />
         <input
           ref={inputRef}
           type="text"
@@ -908,11 +1369,17 @@ export default function HomePage() {
           onChange={setApprovalMode}
           direction={turns.length === 0 ? "down" : "up"}
         />
-        {activeLiveRunId && !objective.trim() ? (
+        {(activeLiveRunId || isChatStreaming) && !objective.trim() ? (
           <button
             type="button"
-            onClick={() => void handleStopRun(activeLiveRunId)}
-            title="Stop active run"
+            onClick={() => {
+              if (isChatStreaming && chatAbortRef.current) {
+                chatAbortRef.current.abort();
+              } else {
+                void handleStopRun(activeLiveRunId);
+              }
+            }}
+            title={isChatStreaming ? "Stop streaming reply" : "Stop active run"}
             className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center hover:opacity-90 transition-opacity duration-state-change shrink-0"
           >
             <Square className="w-3.5 h-3.5 fill-current" />
@@ -937,8 +1404,12 @@ export default function HomePage() {
           runs={runs}
           activeRunId={activeRunId}
           searchQuery={searchQuery}
+          repoLabel={targetFolder.trim() ? targetFolder.trim().split(/[\\/]/).pop() : undefined}
+          hasFolder={Boolean(targetFolder.trim())}
           onSearchChange={setSearchQuery}
           onSelectRun={(id) => void handleSelectRun(id)}
+          onDeleteRun={(id) => void handleDeleteRun(id)}
+          onRefreshRuns={() => refreshSavedRuns(targetFolder)}
           onNewRun={resetComposer}
           onCollapse={() => setSidebarOpen(false)}
         />
@@ -1048,7 +1519,55 @@ export default function HomePage() {
               style={{ scrollbarGutter: "stable" }}
             >
               <div className="mx-auto w-full max-w-2xl flex flex-col gap-space-6">
-                {turns.map((turn) => (
+                {turns.map((turn, ti) => {
+                  const sourceTurn = turn.resumedFromTurnId
+                    ? turns.find((x) => x.id === turn.resumedFromTurnId)
+                    : undefined;
+                  const waveOwnerTurn = sourceTurn ?? turn;
+                  const resumeTurnsForOwner = turns
+                    .slice(sourceTurn ? turns.indexOf(sourceTurn) + 1 : ti + 1)
+                    .filter(
+                      (x) =>
+                        x.resumedFromTurnId === waveOwnerTurn.id &&
+                        typeof x.resumeAfterWave === "number",
+                    );
+                  const allOwnerWaves = waveOwnerTurn.waves ?? [];
+                  let displayWaves = allOwnerWaves;
+                  let showPlanningHere = Boolean(
+                    turn.liveRunId &&
+                      turn.swarmStatus !== "done" &&
+                      !turn.leadText.startsWith("Run failed:") &&
+                      allOwnerWaves.length > 0 &&
+                      allOwnerWaves[allOwnerWaves.length - 1].status === "done",
+                  );
+
+                  if (sourceTurn && typeof turn.resumeAfterWave === "number") {
+                    const myResumeIdx = resumeTurnsForOwner.findIndex((x) => x.id === turn.id);
+                    const nextResumeAfter =
+                      myResumeIdx >= 0 && myResumeIdx + 1 < resumeTurnsForOwner.length
+                        ? resumeTurnsForOwner[myResumeIdx + 1].resumeAfterWave
+                        : undefined;
+                    displayWaves = allOwnerWaves.filter(
+                      (w) =>
+                        w.index > turn.resumeAfterWave! &&
+                        (nextResumeAfter === undefined || w.index <= nextResumeAfter),
+                    );
+                    showPlanningHere = Boolean(
+                      nextResumeAfter === undefined &&
+                        sourceTurn.liveRunId &&
+                        sourceTurn.swarmStatus !== "done" &&
+                        !sourceTurn.leadText.startsWith("Run failed:") &&
+                        allOwnerWaves.length > 0 &&
+                        allOwnerWaves[allOwnerWaves.length - 1].status === "done",
+                    );
+                  } else if (resumeTurnsForOwner.length > 0 && typeof resumeTurnsForOwner[0].resumeAfterWave === "number") {
+                    displayWaves = allOwnerWaves.filter(
+                      (w) => w.index <= resumeTurnsForOwner[0].resumeAfterWave!,
+                    );
+                    showPlanningHere = false;
+                  }
+
+                  return (
                   <div key={turn.id} className="flex flex-col gap-space-4">
                     <div className="flex flex-col items-end gap-1.5">
                       {turn.targetFolder && (
@@ -1071,13 +1590,15 @@ export default function HomePage() {
                       </span>
 
                       <div className="flex-1 min-w-0 flex flex-col gap-space-3">
-                        <ThinkingCard
-                          title={turn.thinkingTitle}
-                          lines={turn.thinkingLines}
-                          open={turn.thinkingOpen}
-                          done={turn.thinkingDone}
-                          onToggle={() => toggleThinking(turn.id)}
-                        />
+                        {(turn.thinkingLines.length > 0 || !turn.thinkingDone) && (
+                          <ThinkingCard
+                            title={turn.thinkingTitle}
+                            lines={turn.thinkingLines}
+                            open={turn.thinkingOpen}
+                            done={turn.thinkingDone}
+                            onToggle={() => toggleThinking(turn.id)}
+                          />
+                        )}
 
                         {turn.leadText && (
                           <div className="font-body text-body-md text-text-primary leading-relaxed">
@@ -1110,12 +1631,12 @@ export default function HomePage() {
                           />
                         )}
 
-                        {turn.waves && turn.waves.length > 0 ? (
+                        {displayWaves.length > 0 ? (
                           <div className="flex flex-col gap-4 mt-space-1">
-                            {turn.waves.map((wave, wi) => (
+                            {displayWaves.map((wave, wi) => (
                               <div key={wave.index} className="flex flex-col gap-2.5">
-                                {wi > 0 && (() => {
-                                  const waveKey = `${turn.id}-${wave.index}`;
+                                {(wi > 0 || Boolean(sourceTurn)) && (() => {
+                                  const waveKey = `${waveOwnerTurn.id}-${wave.index}`;
                                   const isOpen = Boolean(openWaveThoughts[waveKey]);
                                   return (
                                     <>
@@ -1151,13 +1672,13 @@ export default function HomePage() {
                                         agents={wave.agents}
                                         selectedAgentId={
                                           sidePanel?.kind === "badge" &&
-                                          sidePanel.turnId === turn.id &&
+                                          sidePanel.turnId === waveOwnerTurn.id &&
                                           sidePanel.waveIndex === wave.index
                                             ? sidePanel.agentId
                                             : null
                                         }
                                         onSelectAgent={(agentId) =>
-                                          openAgentBadge(turn.id, agentId, wave.index)
+                                          openAgentBadge(waveOwnerTurn.id, agentId, wave.index)
                                         }
                                       />
                                     </>
@@ -1167,7 +1688,7 @@ export default function HomePage() {
                                   agents={wave.agents}
                                   totalTasks={wave.agents.length}
                                   status={wave.status}
-                                  onSelectAgent={(agentId) => openAgentWindow(turn.id, agentId, wave.index)}
+                                  onSelectAgent={(agentId) => openAgentWindow(waveOwnerTurn.id, agentId, wave.index)}
                                 />
                                 {wave.agents.some((a) => a.state === "done" && a.task) && (
                                   <div className="flex flex-col gap-2 pl-1 pt-1">
@@ -1190,6 +1711,49 @@ export default function HomePage() {
                                 )}
                               </div>
                             ))}
+                            {showPlanningHere && (() => {
+                                const nextWaveNum = allOwnerWaves.length + 1;
+                                const nextWaveKey = `${waveOwnerTurn.id}-planning-${nextWaveNum}`;
+                                const priorRoleKeys = new Set<string>();
+                                for (const pw of allOwnerWaves) {
+                                  for (const pa of pw.agents) {
+                                    priorRoleKeys.add(`${pa.name} — ${pa.role}`.toLowerCase());
+                                    priorRoleKeys.add(pa.role.toLowerCase());
+                                  }
+                                }
+                                const designLines = Array.from(
+                                  new Set(
+                                    waveOwnerTurn.timelineSteps
+                                      .filter((s) => s.label === "Designing agent" && s.subject)
+                                      .map((s) => s.subject!.trim())
+                                      .filter((subj) => !priorRoleKeys.has(subj.toLowerCase()))
+                                      .map((subj) => `Designing agent: ${subj}`),
+                                  ),
+                                );
+                                const lines =
+                                  designLines.length > 0
+                                    ? designLines
+                                    : [`Evaluating wave ${allOwnerWaves.length} findings and designing wave ${nextWaveNum} specialists…`];
+                                const isOpen =
+                                  openWaveThoughts[nextWaveKey] !== undefined
+                                    ? openWaveThoughts[nextWaveKey]
+                                    : true;
+                                return (
+                                  <ThinkingCard
+                                    key={nextWaveKey}
+                                    title={`Planning wave ${nextWaveNum}…`}
+                                    lines={lines}
+                                    open={isOpen}
+                                    done={false}
+                                    onToggle={() =>
+                                      setOpenWaveThoughts((prev) => ({
+                                        ...prev,
+                                        [nextWaveKey]: !isOpen,
+                                      }))
+                                    }
+                                  />
+                                );
+                              })()}
                           </div>
                         ) : (
                           turn.swarmLeadText && (
@@ -1207,20 +1771,10 @@ export default function HomePage() {
                           )
                         )}
 
-                        {turn.liveRunId && turn.swarmStatus === "running" && (
-                          <div className="pt-1">
-                            <button
-                              type="button"
-                              onClick={() => void handleStopRun(turn.liveRunId)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-secondary px-3 py-1.5 font-label text-label-sm text-text-secondary hover:text-error hover:border-error/60 transition-colors"
-                            >
-                              Stop run
-                            </button>
-                          </div>
-                        )}
-
                         {turn.liveRunId &&
-                          turn.leadText.startsWith("Run failed:") && (
+                          (turn.leadText.startsWith("Run failed:") ||
+                            turn.leadText.includes("interrupted") ||
+                            turn.thinkingTitle.startsWith("Interrupted")) && (
                             <div className="pt-1">
                               <button
                                 type="button"
@@ -1231,6 +1785,12 @@ export default function HomePage() {
                               </button>
                             </div>
                           )}
+
+                        {/* {turn.liveRunId &&
+                          turn.thinkingDone &&
+                          turn.swarmStatus === "done" && (
+                            <MorningReportCard runId={turn.liveRunId} />
+                          )} */}
 
                         {turn.pendingDecisions && turn.pendingDecisions.length > 0 && (
                           <div className="flex flex-col gap-2.5 mt-1">
@@ -1255,7 +1815,8 @@ export default function HomePage() {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
                 <div ref={bottomRef} />
               </div>
             </div>

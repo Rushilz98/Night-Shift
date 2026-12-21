@@ -46,6 +46,8 @@ export interface LiveRunSnapshot {
   targetFolder: string;
   stateDir: string;
   readOnly: boolean;
+  approvalMode?: "readonly" | "manual" | "auto";
+  planner?: "codex" | "claude";
   objective: string;
   startedAt: string;
   done: boolean;
@@ -206,6 +208,44 @@ function buildLiveEntries(
   return entries;
 }
 
+function deriveLiveStatus(streamedItems: TranscriptEntry[]): {
+  progress: number;
+  actionWord: string;
+} {
+  const toolItems = streamedItems.filter((e) => e.type === "tool");
+  const stepCount = toolItems.length;
+  const progress = Math.min(92, Math.round(15 + 77 * (1 - Math.exp(-stepCount / 6))));
+
+  const latest = streamedItems[streamedItems.length - 1];
+  if (!latest) {
+    return { progress: 15, actionWord: "Starting" };
+  }
+  if (latest.type === "thought") {
+    return { progress, actionWord: "Thinking" };
+  }
+  if (latest.type === "tool") {
+    const lbl = latest.label.toLowerCase();
+    if (latest.kind === "EDIT" || lbl.startsWith("edit") || lbl.includes("apply_patch")) {
+      return { progress, actionWord: "Editing" };
+    }
+    if (lbl.startsWith("read")) return { progress, actionWord: "Reading" };
+    if (lbl.startsWith("search") || lbl.includes("find symbols") || lbl.includes("grep")) {
+      return { progress, actionWord: "Searching" };
+    }
+    if (lbl.startsWith("list")) return { progress, actionWord: "Listing" };
+    if (lbl.startsWith("memory")) return { progress, actionWord: "Recalling" };
+    if (lbl.includes("unittest") || lbl.includes("pytest") || lbl.includes("eval_gate")) {
+      return { progress, actionWord: "Testing" };
+    }
+    if (lbl.startsWith("git ")) return { progress, actionWord: "Checking" };
+    if (lbl.includes("train.py") || lbl.includes("python ")) {
+      return { progress, actionWord: "Training" };
+    }
+    return { progress, actionWord: "Running" };
+  }
+  return { progress, actionWord: "Working" };
+}
+
 export function applyLiveSnapshotToTurn(turn: DemoTurn, snap: LiveRunSnapshot): DemoTurn {
   const mapAgent = (a: LiveAgentSnapshot, waveIndex?: number): DemoSubagent => {
     const mapped = mapAgentStatus(a.status);
@@ -224,6 +264,7 @@ export function applyLiveSnapshotToTurn(turn: DemoTurn, snap: LiveRunSnapshot): 
     const transcripts = snap.liveAgentTranscripts ?? {};
     const scopedKey = waveIndex !== undefined ? `${waveIndex}:${a.id}` : a.id;
     const streamedItems = transcripts[scopedKey] ?? transcripts[a.id] ?? [];
+    const live = a.status === "running" ? deriveLiveStatus(streamedItems) : null;
 
     return {
       id: a.id,
@@ -234,8 +275,8 @@ export function applyLiveSnapshotToTurn(turn: DemoTurn, snap: LiveRunSnapshot): 
       task: a.summary || a.objective,
       briefLines,
       state: mapped.state,
-      progress: mapped.progress,
-      actionWord: mapped.actionWord,
+      progress: live ? live.progress : mapped.progress,
+      actionWord: live ? live.actionWord : mapped.actionWord,
       liveEntries: buildLiveEntries(a, streamedItems),
     };
   };
@@ -266,7 +307,15 @@ export function applyLiveSnapshotToTurn(turn: DemoTurn, snap: LiveRunSnapshot): 
     thinkingLines.push(`Target repo: ${snap.targetFolder}`);
   }
   if (snap.reasoningSummary) {
-    thinkingLines.push(snap.reasoningSummary);
+    const prefix = snap.reasoningSummary.slice(0, 28);
+    const dupIdx = thinkingLines.findIndex(
+      (line) => line === snap.reasoningSummary || (prefix.length >= 16 && line.startsWith(prefix)),
+    );
+    if (dupIdx >= 0) {
+      thinkingLines[dupIdx] = snap.reasoningSummary;
+    } else {
+      thinkingLines.push(snap.reasoningSummary);
+    }
   }
   if (snap.reflection) {
     thinkingLines.push(snap.reflection);
@@ -278,10 +327,12 @@ export function applyLiveSnapshotToTurn(turn: DemoTurn, snap: LiveRunSnapshot): 
     thinkingLines.push(`Paused for approval: ${snap.pendingDecisions[0].title}`);
   }
 
-  // Once real agents are mounted, hide the temporary "Designing agent" rows so nothing repeats
+  // Hide temporary "Designing agent" rows while the current wave is active,
+  // but keep them visible once the latest wave finishes so Wave N+1 planning streams live
   const rawEvents = snap.liveEvents ?? [];
+  const latestWaveDone = waves.length > 0 && waves[waves.length - 1].status === "done";
   const filteredEvents =
-    allAgents.length > 0
+    allAgents.length > 0 && !latestWaveDone
       ? rawEvents.filter((ev) => ev.label !== "Designing agent")
       : rawEvents;
 

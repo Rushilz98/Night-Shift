@@ -98,6 +98,7 @@ export function buildResearchStateSnapshot(params: {
     reasoning: c.plan.reasoningSummary,
     agents: c.plan.agents.map((a) => ({
       id: a.id,
+      displayName: a.displayName,
       role: a.role,
       backend: a.backend,
       status: c.agentStatuses[a.id],
@@ -147,8 +148,8 @@ function buildPlanPrompt(cycle: number, snapshot: string, limits: SwarmLimits): 
     "6. ESCALATE: Do not unilaterally alter the scientific objective or accept major trade-offs without flagging pros/cons for human review.",
     "",
     "## Worker Backend Routing",
-    '- "omega-claude" (high-reasoning): problem abstraction, cross-domain literature synthesis, experimental design, critique, major pros/cons analysis, and synthesis over provided/upstream context (avoid assigning wide multi-file repo browsing to omega-claude).',
-    '- "tirion-gpt" (fast code/execution worker): multi-file repository inspection, implementing changes, writing patches in isolated git worktrees, refactoring, running targeted tests, and stack-trace debugging.',
+    '- "omega-claude" (high-reasoning, NO filesystem): problem abstraction, cross-domain literature synthesis, experimental design, major pros/cons analysis, and synthesis over provided/upstream context. Do NOT assign code-diff, worktree, or test-execution audits to omega-claude — it has no disk access and will reject with insufficient evidence.',
+    '- "tirion-gpt" (fast code/execution worker WITH filesystem): multi-file repository inspection, implementing changes, writing patches in isolated git worktrees, refactoring, running targeted tests, verifying actual git diffs/worktrees, and stack-trace debugging.',
     "Use `mode: \"build\"` + `requiresWorktree: true` whenever an agent writes files. Use `mode: \"ask\"` or `\"plan\"` for read-only analysis.",
     "",
     "## Quality Rules",
@@ -163,8 +164,8 @@ function buildPlanPrompt(cycle: number, snapshot: string, limits: SwarmLimits): 
     snapshot,
     "",
     "## Output Format",
-    "Give every agent a short, memorable 1-word human `displayName` (e.g. a first name or sharp callsign like \"Clara\", \"Felix\", \"Grit\", \"Nova\") — distinct across the team. Keep `role` as the full specialist title.",
-    "REUSE: If a specialist from `priorCycles` already has the right context or worktree, you may reuse its exact `id` and `displayName` to continue or refine its task instead of spawning a duplicate; otherwise spawn a new specialist with a new `id`.",
+    "Give every new agent a distinct, varied, uncommon 1-word `displayName` (draw from diverse international first names, historical scientists, or crisp callsigns — avoid overused defaults like Nova, Aria, Clara, Mira, Iris, Atlas, Forge, Vale, or Grit, and NEVER reuse a `displayName` already listed in `priorCycles` unless you are explicitly reusing that exact same agent `id`). Keep `role` as the full specialist title.",
+    "REUSE: If a specialist from `priorCycles` already has the right context or worktree, reuse its exact `id` and `displayName` — the scheduler automatically re-attaches that agent's existing git worktree with all uncommitted edits intact instead of creating an empty copy of main. Otherwise spawn a new specialist with a new `id`.",
     "Include a single ```json ... ``` block matching this schema (our parser extracts it automatically):",
     "```json",
     `{"cycle":${cycle},"reasoningSummary":"why this team and DAG topology now","prosAndCons":{"pros":["..."],"cons":["..."],"risks":["..."]},"agents":[{"id":"short-kebab-id","displayName":"ShortName","role":"Specific Specialist Title","objective":"clear mission","backend":"omega-claude|tirion-gpt","mode":"ask|plan|build","taskPrompt":"exact self-contained instructions authored for this agent","successCriteria":["measurable check"],"expectedOutputKind":"research_note|cross_domain_proposal|code_patch|diagnosis|critique|synthesis|experiment_spec","dependsOn":[],"inputArtifacts":[],"requiresWorktree":false,"timeoutSeconds":240,"stopCondition":"when this sub-agent must stop early","rationale":"why this agent is needed now"}]}`,
@@ -208,7 +209,7 @@ function buildReflectionPrompt(cycle: SwarmCycleRecord, limits: SwarmLimits): st
     "",
     "## Output Format",
     "Write `summary` as a clear, concise, conversational update directly to the user (like a teammate reporting back in chat): cover what was found or changed, include exact figures/metrics (or a short markdown table) ONLY when actually measured, and state clearly what is left or happening next. Avoid robotic boilerplate.",
-    "Use only as much time and as many cycles as the task requires: complete with `action: \"complete\"` as soon as the objective and required checks are verified, and continue longer only when genuine work remains or the user explicitly asks for extended exploration. Only use `request_human_decision` for genuinely irreversible or ambiguous trade-offs, not routine defaults already stated by the user.",
+    "Use only as much time and as many cycles as the task requires: complete with `action: \"complete\"` as soon as the objective and required checks are verified, and continue longer only when genuine work remains or the user explicitly asks for extended exploration. If a `tirion-gpt` worker already implemented the edits and passed all required checks with exit code 0, do NOT loop extra cycles just to re-package evidence for a filesystem-free `omega-claude` auditor — either complete or assign a `tirion-gpt` auditor that can inspect the worktree directly. Do NOT call `request_human_decision` again for a question/trade-off that was already approved or auto-approved in a prior cycle — state your recommendation and finish with `action: \"complete\"`. Only use `request_human_decision` for genuinely irreversible or ambiguous trade-offs, not routine defaults already stated by the user.",
     "Include a single ```json ... ``` block matching this schema (our parser extracts it automatically):",
     "```json",
     '{"action":"spawn_next_cycle|request_human_decision|complete|stop","summary":"...","verifiedFindings":["..."],"openUncertainties":["..."],"prosAndCons":{"pros":["..."],"cons":["..."],"risks":["..."]},"revokeAgentIds":[],"stopReason":"optional","nextFocus":"optional","decisionRequest":{"reason":"major_direction_change|ambiguous_objective|missing_resource|recovery_exhausted|methodological_risk","title":"...","summary":"...","options":["..."],"recommendation":"...","impactIfDeferred":"..."}}',
@@ -283,6 +284,25 @@ export class DynamicSwarmOrchestrator {
       brain: this.opts.brain,
       worker: this.opts.worker,
       worktreeManager: this.opts.worktreeManager,
+      getPriorWorktrees: () => {
+        const map: Record<string, { id: string; branch: string; path: string; baseRef: string; repoRoot: string }> = {};
+        for (const c of state.cycles) {
+          for (const [agentId, res] of Object.entries(c.agentResults)) {
+            const wtPath = res.artifacts.find((a) => a.startsWith("worktree:"))?.slice("worktree:".length);
+            const branch = res.artifacts.find((a) => a.startsWith("branch:"))?.slice("branch:".length);
+            if (wtPath && branch) {
+              map[agentId] = {
+                id: agentId,
+                branch,
+                path: wtPath,
+                baseRef: "HEAD",
+                repoRoot: this.opts.rootDir,
+              };
+            }
+          }
+        }
+        return map;
+      },
       logger: this.logger,
       maxAgentsThisRun: this.opts.maxAgentsThisRun,
       onStateChange: (updatedCycle) => {

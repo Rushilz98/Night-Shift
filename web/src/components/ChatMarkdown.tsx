@@ -1,142 +1,124 @@
 "use client";
 
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import { CodeBlock } from "./CodeBlock";
+import { ChatChart, parseChartSpec } from "./ChatChart";
+
 interface ChatMarkdownProps {
   text: string;
   className?: string;
 }
 
-function renderInline(line: string) {
-  const parts = line.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="inline-block whitespace-nowrap align-baseline rounded bg-surface-secondary border border-white/[0.08] px-1.5 py-px font-mono text-[11px] leading-[1.35] text-text-primary"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return (
-        <strong key={idx} className="font-semibold text-text-primary">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
+/**
+ * Convert LaTeX delimiters emitted by LLMs (\[ ... \] and \( ... \)) into
+ * remark-math compatible $$ ... $$ and $ ... $ while leaving fenced/inline code untouched.
+ */
+function normalizeMathDelimiters(input: string): string {
+  const segments = input.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return segments
+    .map((seg, idx) => {
+      if (idx % 2 === 1) return seg;
+      return seg
+        .replace(/\\\[([\s\S]*?)\\\]/g, (_m, expr: string) => `\n$$\n${expr.trim()}\n$$\n`)
+        .replace(/\\\(([\s\S]*?)\\\)/g, (_m, expr: string) => `$${expr.trim()}$`);
+    })
+    .join("");
 }
 
 export function ChatMarkdown({ text, className = "" }: ChatMarkdownProps) {
-  const rawLines = text.split(/\r?\n/);
-  const blocks: Array<
-    | { type: "p"; text: string }
-    | { type: "ul"; items: string[] }
-    | { type: "table"; headers: string[]; rows: string[][] }
-  > = [];
-
-  let i = 0;
-  while (i < rawLines.length) {
-    const line = rawLines[i].trim();
-    if (!line) {
-      i += 1;
-      continue;
-    }
-
-    // Markdown table block
-    if (
-      line.startsWith("|") &&
-      line.endsWith("|") &&
-      i + 1 < rawLines.length &&
-      /^\|[\s:-]+\|/.test(rawLines[i + 1].trim())
-    ) {
-      const headers = line
-        .slice(1, -1)
-        .split("|")
-        .map((c) => c.trim());
-      i += 2;
-      const rows: string[][] = [];
-      while (i < rawLines.length) {
-        const r = rawLines[i].trim();
-        if (!r.startsWith("|") || !r.endsWith("|")) break;
-        rows.push(
-          r
-            .slice(1, -1)
-            .split("|")
-            .map((c) => c.trim()),
-        );
-        i += 1;
-      }
-      blocks.push({ type: "table", headers, rows });
-      continue;
-    }
-
-    // Bullet list block
-    if (/^[-*]\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < rawLines.length && /^[-*]\s+/.test(rawLines[i].trim())) {
-        items.push(rawLines[i].trim().replace(/^[-*]\s+/, ""));
-        i += 1;
-      }
-      blocks.push({ type: "ul", items });
-      continue;
-    }
-
-    blocks.push({ type: "p", text: line });
-    i += 1;
-  }
+  const normalized = normalizeMathDelimiters(text);
 
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      {blocks.map((block, bi) => {
-        if (block.type === "ul") {
-          return (
-            <ul key={bi} className="flex flex-col gap-1 pl-1">
-              {block.items.map((item, ii) => (
-                <li key={ii} className="flex items-start gap-2 leading-relaxed">
-                  <span className="mt-2 w-1 h-1 rounded-full bg-text-secondary shrink-0" />
-                  <span className="min-w-0 break-words">{renderInline(item)}</span>
-                </li>
-              ))}
+    <div
+      className={`chat-markdown flex flex-col gap-2 text-[15px] text-text-primary leading-[1.7] break-words ${className}`}
+    >
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeKatex, { strict: false, trust: false }]]}
+        components={{
+          h1: ({ children }) => (
+            <h1 className="text-[17px] font-semibold text-text-primary mt-2">{children}</h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className="text-[15px] font-semibold text-text-primary mt-1.5">{children}</h2>
+          ),
+          h3: ({ children }) => (
+            <h3 className="text-[13.5px] font-medium text-text-primary mt-1">{children}</h3>
+          ),
+          p: ({ children }) => <p className="leading-relaxed">{children}</p>,
+          ul: ({ children }) => (
+            <ul className="list-disc pl-5 flex flex-col gap-1 marker:text-text-secondary">
+              {children}
             </ul>
-          );
-        }
-        if (block.type === "table") {
-          return (
-            <div key={bi} className="overflow-x-auto rounded-lg border border-white/[0.08] bg-surface">
+          ),
+          ol: ({ children }) => (
+            <ol className="list-decimal pl-5 flex flex-col gap-1 marker:text-text-secondary">
+              {children}
+            </ol>
+          ),
+          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+          strong: ({ children }) => (
+            <strong className="font-semibold text-text-primary">{children}</strong>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote className="border-l-2 border-white/[0.15] pl-3 text-text-secondary">
+              {children}
+            </blockquote>
+          ),
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2 text-text-primary hover:opacity-80"
+            >
+              {children}
+            </a>
+          ),
+          table: ({ children }) => (
+            <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-surface my-1">
               <table className="w-full text-left border-collapse font-mono text-[11.5px]">
-                <thead>
-                  <tr className="border-b border-white/[0.08] bg-surface-secondary/60 text-text-secondary">
-                    {block.headers.map((h, hi) => (
-                      <th key={hi} className="px-3 py-1.5 font-medium">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {block.rows.map((row, ri) => (
-                    <tr key={ri} className="border-b border-white/[0.05] last:border-0 text-text-primary/90">
-                      {row.map((cell, ci) => (
-                        <td key={ci} className="px-3 py-1.5 tabular-nums">
-                          {renderInline(cell)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
+                {children}
               </table>
             </div>
-          );
-        }
-        return (
-          <p key={bi} className="leading-relaxed break-words">
-            {renderInline(block.text)}
-          </p>
-        );
-      })}
+          ),
+          thead: ({ children }) => (
+            <thead className="border-b border-white/[0.08] bg-surface-secondary/60 text-text-secondary">
+              {children}
+            </thead>
+          ),
+          th: ({ children }) => <th className="px-3 py-1.5 font-medium">{children}</th>,
+          tr: ({ children }) => (
+            <tr className="border-b border-white/[0.05] last:border-0 text-text-primary/90">
+              {children}
+            </tr>
+          ),
+          td: ({ children }) => <td className="px-3 py-1.5 tabular-nums">{children}</td>,
+          code: ({ className: codeClass, children }) => {
+            const match = /language-([\w-]+)/.exec(codeClass || "");
+            const raw = String(children ?? "").replace(/\n$/, "");
+            if (match?.[1] === "chart") {
+              const spec = parseChartSpec(raw);
+              if (spec) return <ChatChart spec={spec} />;
+            }
+            const isBlock = Boolean(match) || raw.includes("\n");
+            if (isBlock) {
+              return <CodeBlock code={raw} label={match?.[1] ? `code.${match[1]}` : undefined} />;
+            }
+            return (
+              <code className="inline-block whitespace-nowrap align-baseline rounded bg-surface-secondary border border-white/[0.08] px-1.5 py-px font-mono text-[11px] leading-[1.35] text-text-primary">
+                {children}
+              </code>
+            );
+          },
+          pre: ({ children }) => <>{children}</>,
+        }}
+      >
+        {normalized}
+      </ReactMarkdown>
     </div>
   );
 }

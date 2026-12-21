@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { ResearchBrain } from "../engine/brain.js";
@@ -12,6 +13,8 @@ import { TirionWorker, type CommandExecutor } from "../workers/tirion-worker.js"
 import { WorktreeManager } from "../workers/worktree.js";
 import { createStreamingClaudeTransport, type StreamUiEvent } from "./claude-stream.js";
 import { createStreamingOmegaTransport } from "./omega-stream.js";
+import { generateMorningReports } from "../reporting/cli.js";
+import { arxivSearch, downloadFile, fetchPdfText, readUrl, webSearch } from "../mcp/research-tools.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -255,6 +258,8 @@ function buildRunSnapshot(run: ActiveRun) {
     targetFolder: run.targetFolder,
     stateDir: run.stateDir,
     readOnly: run.readOnly,
+    approvalMode: run.approvalMode,
+    planner: run.planner,
     objective: run.objective,
     startedAt: run.startedAt,
     done: run.done,
@@ -276,6 +281,78 @@ function buildRunSnapshot(run: ActiveRun) {
   };
 }
 
+function formatAttachmentsContext(attachments: unknown): string {
+  if (!Array.isArray(attachments) || attachments.length === 0) return "";
+  const blocks: string[] = ["## Attached Files"];
+  for (const item of attachments.slice(0, 8)) {
+    if (!item || typeof item !== "object") continue;
+    const a = item as Record<string, unknown>;
+    const name = typeof a.name === "string" ? a.name.trim() : "file";
+    const savedPath = typeof a.savedPath === "string" ? a.savedPath.trim() : "";
+    const text = typeof a.extractedText === "string" ? a.extractedText.trim() : "";
+    blocks.push(`### ${name}${savedPath ? ` (saved at ${savedPath})` : ""}`);
+    if (text) {
+      blocks.push(text.slice(0, 12000));
+    }
+  }
+  return blocks.length > 1 ? blocks.join("\n\n") : "";
+}
+
+async function extractLocalPdfText(filePath: string): Promise<{ text: string; extractor: string }> {
+  const pyScript = `
+import sys
+p = sys.argv[1]
+def try_extract():
+    try:
+        import fitz
+        doc = fitz.open(p)
+        return ("pymupdf", "\\n\\n".join(page.get_text("text") for page in doc))
+    except Exception:
+        pass
+    try:
+        from pypdf import PdfReader
+        r = PdfReader(p)
+        return ("pypdf", "\\n\\n".join((pg.extract_text() or "") for pg in r.pages))
+    except Exception:
+        pass
+    try:
+        import PyPDF2
+        r = PyPDF2.PdfReader(p)
+        return ("PyPDF2", "\\n\\n".join((pg.extract_text() or "") for pg in r.pages))
+    except Exception:
+        pass
+    try:
+        import pdfplumber
+        with pdfplumber.open(p) as pdf:
+            return ("pdfplumber", "\\n\\n".join((pg.extract_text() or "") for pg in pdf.pages))
+    except Exception:
+        pass
+    return ("none", "")
+name, txt = try_extract()
+print(name)
+print("---HYPO_SPLIT---")
+print(txt)
+`;
+  try {
+    const { stdout } = await execFileAsync("python", ["-c", pyScript, filePath], {
+      maxBuffer: 25 * 1024 * 1024,
+      windowsHide: true,
+    });
+    const idx = stdout.indexOf("---HYPO_SPLIT---");
+    if (idx !== -1) {
+      const extractor = stdout.slice(0, idx).trim();
+      const text = stdout.slice(idx + "---HYPO_SPLIT---".length).trim();
+      if (extractor !== "none" && text) return { text, extractor };
+    }
+  } catch {
+    // Fallback below
+  }
+  return {
+    text: "[PDF saved to disk, but no Python PDF extractor (pypdf/pymupdf) is installed yet. Run `pip install pypdf` to enable full PDF text extraction.]",
+    extractor: "none",
+  };
+}
+
 function formatChatHistory(history: unknown): string {
   if (!Array.isArray(history) || history.length === 0) return "";
   const lines: string[] = ["## Prior Conversation Context"];
@@ -288,7 +365,7 @@ function formatChatHistory(history: unknown): string {
       ? h.changedFiles.filter((f): f is string => typeof f === "string" && f.length > 0)
       : [];
     if (prompt) lines.push(`User: ${prompt}`);
-    if (summary) lines.push(`Omega: ${summary.slice(0, 400)}`);
+    if (summary) lines.push(`Omega: ${summary.slice(0, 2500)}`);
     if (files.length > 0) lines.push(`Changed files: ${files.join(", ")}`);
   }
   return lines.length > 1 ? lines.join("\n") : "";
@@ -309,7 +386,7 @@ function loadTranscripts(transcriptsPath: string): ActiveRun["liveAgentTranscrip
 function saveTranscripts(run: ActiveRun) {
   try {
     mkdirSync(path.dirname(run.transcriptsPath), { recursive: true });
-    writeFileSync(run.transcriptsPath, JSON.stringify(run.liveAgentTranscripts), "utf8");
+    writeFileSync(run.transcriptsPath, JSON.stringify(run.liveAgentTranscripts, null, 2), "utf8");
   } catch {
     // Non-fatal persistence error
   }
@@ -366,6 +443,27 @@ function hydrateSavedRun(targetFolder: string, runId: string): ActiveRun | null 
   const transcriptsPath = path.join(stateDir, "state", "agent-transcripts.json");
   const logPath = path.join(stateDir, "runs", "night-shift.log");
 
+  const wasInterrupted = cp.status === "running";
+  const metaPath = path.join(stateDir, "state", "run-meta.json");
+  let meta: {
+    approvalMode?: "readonly" | "manual" | "auto";
+    planner?: "codex" | "claude";
+    readOnly?: boolean;
+    objective?: string;
+    startedAt?: string;
+  } = {};
+  if (existsSync(metaPath)) {
+    try {
+      meta = JSON.parse(readFileSync(metaPath, "utf8")) as typeof meta;
+    } catch {
+      // Ignore corrupt metadata
+    }
+  }
+  const approvalMode =
+    meta.approvalMode === "auto" || meta.approvalMode === "readonly" || meta.approvalMode === "manual"
+      ? meta.approvalMode
+      : "manual";
+  const planner = meta.planner === "claude" || meta.planner === "codex" ? meta.planner : "codex";
   const run: ActiveRun = {
     runId: cp.runId,
     targetFolder,
@@ -374,14 +472,14 @@ function hydrateSavedRun(targetFolder: string, runId: string): ActiveRun | null 
     decisionsPath,
     transcriptsPath,
     logPath,
-    readOnly: false,
-    approvalMode: "manual",
-    planner: "codex",
-    objective: cp.cycles?.[0]?.plan.reasoningSummary || cp.runId,
-    startedAt: cp.startedAt || new Date().toISOString(),
-    done: cp.status === "completed" || cp.status === "stopped",
-    error: null,
-    finalStatus: cp.status,
+    readOnly: typeof meta.readOnly === "boolean" ? meta.readOnly : approvalMode === "readonly",
+    approvalMode,
+    planner,
+    objective: meta.objective?.trim() || cp.cycles?.[0]?.plan.reasoningSummary || cp.runId,
+    startedAt: meta.startedAt || cp.startedAt || new Date().toISOString(),
+    done: cp.status === "completed" || cp.status === "stopped" || wasInterrupted,
+    error: wasInterrupted ? "Run interrupted (backend restarted). Resume from checkpoint to continue." : null,
+    finalStatus: wasInterrupted ? "interrupted" : cp.status,
     liveThinking: cp.cycles.map((c) => c.plan.reasoningSummary).filter(Boolean),
     liveEvents: [],
     liveAgentTranscripts: loadTranscripts(transcriptsPath),
@@ -422,12 +520,34 @@ function startRun(params: {
   mkdirSync(swarmStateDir, { recursive: true });
   mkdirSync(path.dirname(logPath), { recursive: true });
 
+  const startedAt = new Date().toISOString();
+  try {
+    writeFileSync(
+      path.join(swarmStateDir, "run-meta.json"),
+      JSON.stringify(
+        {
+          runId,
+          approvalMode: params.approvalMode,
+          planner: params.planner,
+          readOnly,
+          objective: params.objectiveText,
+          startedAt,
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+  } catch {
+    // Non-fatal metadata write
+  }
+
   const contextBlock = params.historyContext ? `\n\n${params.historyContext}` : "";
   const description = readOnly
-    ? `${params.objectiveText} STRICTLY READ-ONLY: spawn only mode="ask" or mode="plan" agents with requiresWorktree=false.${contextBlock}`
+    ? `${params.objectiveText} STRICTLY READ-ONLY: do not modify files.${contextBlock}`
     : params.approvalMode === "auto"
-      ? `${params.objectiveText} AUTONOMOUS NIGHT-SHIFT MODE: keep iterating safely within policy gates and assign every code edit to a tirion-gpt worker with mode="build" and requiresWorktree=true.${contextBlock}`
-      : `${params.objectiveText} For any code edit, assign a tirion-gpt worker with mode="build" and requiresWorktree=true.${contextBlock}`;
+      ? `${params.objectiveText} (Autonomous Night-Shift mode: iterate safely inside isolated git worktrees; if you are a build worker already inside a worktree, apply the edits directly yourself.)${contextBlock}`
+      : `${params.objectiveText} (If you are a build worker already inside an isolated worktree, apply the edits directly yourself.)${contextBlock}`;
 
   const objective = ResearchObjectiveSchema.parse({
     id: runId,
@@ -526,7 +646,11 @@ function startRun(params: {
         stdio: ["ignore", "pipe", "pipe"],
         shell: false,
         windowsHide: true,
-        env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+        env: {
+          ...process.env,
+          PYTHONDONTWRITEBYTECODE: "1",
+          TIRION_TRUST_WORKSPACE_MCP: "1",
+        },
       });
 
       let stdout = "";
@@ -598,6 +722,26 @@ function startRun(params: {
           if (lower === "decl_search") {
             const q = typeof argsObj.query === "string" ? argsObj.query : "";
             return { kind: "WEB", label: q ? `Find symbols · ${q}` : "Find symbols" };
+          }
+          if (lower.includes("arxiv_search")) {
+            const q = typeof argsObj.query === "string" ? argsObj.query : "";
+            return { kind: "WEB", label: q ? `arXiv · ${q.slice(0, 56)}` : "arXiv search" };
+          }
+          if (lower.includes("web_search")) {
+            const q = typeof argsObj.query === "string" ? argsObj.query : "";
+            return { kind: "WEB", label: q ? `Web search · ${q.slice(0, 52)}` : "Web search" };
+          }
+          if (lower.includes("read_url")) {
+            const u = typeof argsObj.url === "string" ? argsObj.url : "";
+            return { kind: "WEB", label: u ? `Read URL · ${u.slice(0, 52)}` : "Read URL" };
+          }
+          if (lower.includes("fetch_pdf_text")) {
+            const u = typeof argsObj.url === "string" ? argsObj.url : "";
+            return { kind: "DOWNLOAD", label: u ? `PDF · ${u.slice(0, 56)}` : "Fetch PDF" };
+          }
+          if (lower.includes("download_file")) {
+            const dest = typeof argsObj.destPath === "string" ? argsObj.destPath : "";
+            return { kind: "DOWNLOAD", label: dest ? `Download · ${path.basename(dest)}` : "Download file" };
           }
           if (lower === "memory") {
             const op = typeof argsObj.op === "string" ? argsObj.op : "read";
@@ -901,6 +1045,7 @@ function startRun(params: {
       echoLogs: false,
     });
 
+  let autoApproveCount = 0;
   const executeAndHandlePause = () => {
     // Always construct a fresh orchestrator instance per resume so SQLite handles are never reused after close()
     const orchestrator = createOrchestratorInstance();
@@ -918,8 +1063,19 @@ function startRun(params: {
           const pending = store.listPending();
           if (pending.length > 0) {
             for (const d of pending) {
-              store.resolve(d.id, "approved", "Auto-approved by Night-Shift Auto mode.");
+              store.resolve(
+                d.id,
+                "approved",
+                "Auto-approved by Night-Shift Auto mode. Proceed with your recommended option and complete with action=\"complete\" if required work and checks are already done — do NOT request this decision again.",
+              );
               console.log(`[hypo-ui-api] ${runId} | auto-approved decision ${d.id}: ${d.title}`);
+            }
+            autoApproveCount += pending.length;
+            if (autoApproveCount >= 2) {
+              console.log(`[hypo-ui-api] ${runId} | stopping auto-approve loop after ${autoApproveCount} decisions (work complete)`);
+              run.finalStatus = "completed";
+              run.done = true;
+              return;
             }
             run.finalStatus = "running";
             run.done = false;
@@ -1022,12 +1178,105 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/tools/arxiv") {
+      const body = await readJsonBody(req);
+      const query = typeof body.query === "string" ? body.query : "";
+      const maxResults = typeof body.maxResults === "number" ? body.maxResults : 5;
+      const papers = await arxivSearch(query, maxResults);
+      sendJson(res, 200, { ok: true, count: papers.length, papers });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/tools/search") {
+      const body = await readJsonBody(req);
+      const query = typeof body.query === "string" ? body.query : "";
+      const maxResults = typeof body.maxResults === "number" ? body.maxResults : 6;
+      const results = await webSearch(query, maxResults);
+      sendJson(res, 200, { ok: true, count: results.length, results });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/tools/read-url") {
+      const body = await readJsonBody(req);
+      const targetUrl = typeof body.url === "string" ? body.url : "";
+      const maxChars = typeof body.maxChars === "number" ? body.maxChars : 8000;
+      const page = await readUrl(targetUrl, maxChars);
+      sendJson(res, 200, { ok: true, ...page });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/tools/download") {
+      const body = await readJsonBody(req);
+      const targetUrl = typeof body.url === "string" ? body.url : "";
+      const destPath = typeof body.destPath === "string" ? body.destPath : "";
+      const file = await downloadFile(targetUrl, destPath);
+      sendJson(res, 200, { ok: true, ...file });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/tools/pdf") {
+      const body = await readJsonBody(req);
+      const targetUrl = typeof body.url === "string" ? body.url : "";
+      const saveTo = typeof body.saveTo === "string" ? body.saveTo : undefined;
+      const pdf = await fetchPdfText(targetUrl, saveTo);
+      sendJson(res, 200, { ok: true, ...pdf });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/uploads") {
+      const body = await readJsonBody(req);
+      const rawName = typeof body.fileName === "string" ? body.fileName : "upload.txt";
+      const safeName = path.basename(rawName).replace(/[^a-zA-Z0-9._-]/g, "_") || "upload.txt";
+      const contentBase64 = typeof body.contentBase64 === "string" ? body.contentBase64 : "";
+      const rawFolder = typeof body.targetFolder === "string" ? body.targetFolder : "";
+      if (!contentBase64) {
+        sendJson(res, 400, { ok: false, error: "contentBase64 is required." });
+        return;
+      }
+      const check = validateFolder(rawFolder);
+      const baseDir =
+        check.ok && "exists" in check && check.exists && check.isDirectory
+          ? path.join(check.path, ".hypo", "uploads")
+          : path.join(tmpdir(), "hypo-uploads");
+      mkdirSync(baseDir, { recursive: true });
+      const savedPath = path.join(baseDir, `${Date.now().toString(36)}-${safeName}`);
+      const buf = Buffer.from(contentBase64, "base64");
+      writeFileSync(savedPath, buf);
+
+      let extractedText = "";
+      let extractor = "utf8";
+      if (safeName.toLowerCase().endsWith(".pdf")) {
+        const pdfRes = await extractLocalPdfText(savedPath);
+        extractedText = pdfRes.text;
+        extractor = pdfRes.extractor;
+      } else {
+        extractedText = buf.toString("utf8").slice(0, 20000);
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        name: safeName,
+        savedPath,
+        bytes: buf.byteLength,
+        extractedText,
+        extractor,
+      });
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/chat") {
       const body = await readJsonBody(req);
       const message = typeof body.message === "string" ? body.message.trim() : "";
       const rawFolder = typeof body.targetFolder === "string" ? body.targetFolder : "";
       const planner: "codex" | "claude" = body.planner === "claude" ? "claude" : "codex";
       const historyContext = formatChatHistory(body.history);
+      const attachmentsContext = formatAttachmentsContext(body.attachments);
+      const resumableRunId = typeof body.resumableRunId === "string" ? body.resumableRunId.trim() : "";
+      const resumableRunSummary =
+        typeof body.resumableRunSummary === "string" ? body.resumableRunSummary.trim() : "";
+      const activeRunId = typeof body.activeRunId === "string" ? body.activeRunId.trim() : "";
+      const activeRunSummary =
+        typeof body.activeRunSummary === "string" ? body.activeRunSummary.trim() : "";
       if (!message) {
         sendJson(res, 400, { ok: false, error: "Message is required." });
         return;
@@ -1035,14 +1284,182 @@ const server = createServer(async (req, res) => {
       const check = validateFolder(rawFolder);
       const cwd =
         check.ok && "exists" in check && check.exists && check.isDirectory ? check.path : ROOT_DIR;
+      const activeRule = activeRunId
+        ? `- An agent swarm run (${activeRunId}${activeRunSummary ? `: "${activeRunSummary.slice(0, 160)}"` : ""}) is CURRENTLY RUNNING right now. If the user wants to stop, pause, halt, abort, or cancel that running agent swarm, reply with ONLY the exact token: [[STOP_SWARM]]`
+        : "";
+      const resumeRule = resumableRunId
+        ? `- A previous agent swarm run (${resumableRunId}${resumableRunSummary ? `: "${resumableRunSummary.slice(0, 160)}"` : ""}) is currently stopped/interrupted with a saved checkpoint. If the user wants to resume, continue, or pick up that stopped/interrupted agent run, reply with ONLY the exact token: [[RESUME_SWARM]]`
+        : "";
       const prompt = [
-        "You are Omega inside Project-Hypo. Answer the user's follow-up message clearly and concisely using the prior conversation context below. Do not output JSON schemas or invent fake agent plans.",
+        "You are Omega inside Project-Hypo. Decide the right action for this message:",
+        activeRule,
+        resumeRule,
+        "- If the user wants you to start a new task inspecting/editing/testing/training/benchmarking/debugging files in the repository, running experiments, or performing multi-step code/ML research that requires tools or workers, reply with ONLY the exact token: [[LAUNCH_SWARM]]",
+        "- If the user only says 'continue' or 'resume' and there is NO stopped/interrupted run listed above, do NOT emit [[LAUNCH_SWARM]] — reply directly noting that the previous run already completed and ask what they would like to do next.",
+        "- If answering accurately requires live/recent web information, current news, dates, prices, docs, or anything outside static knowledge, reply with ONLY: [[WEB_SEARCH: concise search query]]",
+        "- Otherwise (greetings, general knowledge, essays, explanations, math, summarizing attached files, continuing a normal text reply, or follow-up questions answerable from the prior context below), reply directly in clear plain text or Markdown. Do NOT wrap your answer in JSON or emit any [[...]] token.",
+        "- When writing mathematical formulas or equations, always use LaTeX delimiters (`$...$` for inline math, `$$...$$` for display equations) rather than plain Unicode symbols.",
+        "- When the user asks for a chart, graph, or plot, include a fenced ```chart JSON block like: {\"type\":\"bar\",\"title\":\"OOD F1 by Lambda\",\"unit\":\"\",\"data\":[{\"label\":\"λ=0.0\",\"value\":0.0581},{\"label\":\"λ=0.1\",\"value\":0.3697}]} (supported types: \"bar\", \"line\", \"area\", \"pie\", \"donut\", \"scatter\", \"radar\"). Use ONLY measured values from context.",
         historyContext,
-        "",
-        `User follow-up: ${message}`,
+        attachmentsContext,
+        `User message: ${message}`,
       ]
         .filter(Boolean)
         .join("\n\n");
+
+      const wantsStream =
+        body.stream === true || String(req.headers.accept || "").includes("text/event-stream");
+
+      if (wantsStream) {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+          "Access-Control-Allow-Origin": "*",
+        });
+        const emit = (event: string, data: unknown) => {
+          res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+        let buffered = "";
+        let flushing = false;
+        let suppressed = false;
+
+        const onDelta = (delta: string) => {
+          if (suppressed) return;
+          if (flushing) {
+            emit("delta", { text: delta });
+            return;
+          }
+          buffered += delta;
+          const trimmedStart = buffered.trimStart();
+          if (trimmedStart.length === 0) return;
+          // Hold back initial tokens only if they could be a [[LAUNCH_SWARM]] / [[RESUME_SWARM]] / [[STOP_SWARM]] / [[WEB_SEARCH: ...]] control token
+          if (trimmedStart.startsWith("[")) {
+            const closeIdx = trimmedStart.indexOf("]]");
+            if (/^\[\[(LAUNCH_SWARM|RESUME_SWARM|STOP_SWARM|WEB_SEARCH\s*:)/i.test(trimmedStart)) {
+              suppressed = true;
+              return;
+            }
+            if (closeIdx === -1 && trimmedStart.length < 48) {
+              return;
+            }
+            flushing = true;
+            emit("delta", { text: buffered });
+            buffered = "";
+            return;
+          }
+          flushing = true;
+          emit("delta", { text: buffered });
+          buffered = "";
+        };
+
+        const streamTransport =
+          planner === "claude"
+            ? createStreamingClaudeTransport()
+            : createStreamingOmegaTransport({ mode: "chat", onDelta });
+        const streamBrain = new ResearchBrain({
+          backend: planner === "claude" ? "claude-code" : "codex-oauth",
+          model: planner === "claude" ? "claude-sonnet-5" : "codex-oauth",
+          transport: streamTransport,
+        });
+
+        try {
+          const reply = await streamBrain.ask(prompt, cwd, { maxTurns: 1 });
+          if (reply.exitCode !== 0) {
+            emit("error", { ok: false, error: reply.stderr || reply.text || `Exit ${reply.exitCode}` });
+            res.end();
+            return;
+          }
+          let cleanReply = reply.text.trim();
+          const fencedJson = /^```(?:json)?\s*([\s\S]*?)```$/i.exec(cleanReply);
+          if (fencedJson?.[1]) {
+            try {
+              const obj = JSON.parse(fencedJson[1].trim()) as Record<string, unknown>;
+              if (typeof obj.response === "string") cleanReply = obj.response;
+              else if (typeof obj.reply === "string") cleanReply = obj.reply;
+              else if (typeof obj.answer === "string") cleanReply = obj.answer;
+            } catch {
+              // Keep original text
+            }
+          }
+          if (activeRunId && /^\[\[STOP_SWARM\]\]\s*$/i.test(cleanReply.trim())) {
+            const running = activeRuns.get(activeRunId);
+            if (running) {
+              running.stopRequested = true;
+              running.orchestrator?.requestStop("Stopped by user via chat");
+              console.log(`[hypo-ui-api] ${activeRunId} | graceful stop requested via chat`);
+            }
+            emit("done", {
+              ok: true,
+              action: "stop_swarm",
+              runId: activeRunId,
+              reply: `Stopping agent swarm \`${activeRunId}\` cleanly after the active step finishes.`,
+            });
+            res.end();
+            return;
+          }
+          if (resumableRunId && /^\[\[RESUME_SWARM\]\]\s*$/i.test(cleanReply.trim())) {
+            emit("done", { ok: true, action: "resume_swarm", runId: resumableRunId });
+            res.end();
+            return;
+          }
+          if (cleanReply.trim() === "[[LAUNCH_SWARM]]" || /^\[\[LAUNCH_SWARM\]\]\s*$/i.test(cleanReply.trim())) {
+            emit("done", { ok: true, action: "launch_swarm" });
+            res.end();
+            return;
+          }
+          const searchMatch = /^\[\[WEB_SEARCH\s*:\s*([\s\S]+?)\]\]\s*$/i.exec(cleanReply.trim());
+          if (searchMatch?.[1]) {
+            const searchQuery = searchMatch[1].trim();
+            emit("status", {
+              title: `Searching web…`,
+              line: `Searching for "${searchQuery}"`,
+            });
+            const hits = await webSearch(searchQuery, 8).catch(() => []);
+            const formattedHits =
+              hits.length > 0
+                ? hits
+                    .map((h, idx) => `${idx + 1}. [${h.title}](${h.url}) — ${h.snippet}`)
+                    .join("\n")
+                : "No live results returned.";
+
+            // Reset stream buffers for the grounded final answer
+            buffered = "";
+            flushing = false;
+            suppressed = false;
+            const groundedPrompt = [
+              "You are Omega inside Project-Hypo. Answer the user's message using the live web search results below.",
+              "Cite sources cleanly as Markdown links. Be concise and honest if results don't fully answer the question.",
+              "When writing mathematical formulas, always use LaTeX (`$...$` / `$$...$$`).",
+              `Search query: ${searchQuery}`,
+              `Live search results:\n${formattedHits}`,
+              `User message: ${message}`,
+            ].join("\n\n");
+            const finalRes = await streamBrain.ask(groundedPrompt, cwd, { maxTurns: 1 });
+            if (finalRes.exitCode !== 0) {
+              emit("error", { ok: false, error: finalRes.stderr || finalRes.text || `Exit ${finalRes.exitCode}` });
+              res.end();
+              return;
+            }
+            const groundedReply = finalRes.text.trim();
+            if (!flushing && !suppressed && buffered) {
+              emit("delta", { text: buffered });
+            }
+            emit("done", { ok: true, action: "reply", reply: groundedReply });
+            res.end();
+            return;
+          }
+          if (!flushing && !suppressed && buffered) {
+            emit("delta", { text: buffered });
+          }
+          emit("done", { ok: true, action: "reply", reply: cleanReply });
+          res.end();
+        } catch (err) {
+          emit("error", { ok: false, error: err instanceof Error ? err.message : String(err) });
+          res.end();
+        }
+        return;
+      }
 
       const transport =
         planner === "claude"
@@ -1071,7 +1488,15 @@ const server = createServer(async (req, res) => {
           // Keep original text
         }
       }
-      sendJson(res, 200, { ok: true, reply: cleanReply });
+      if (resumableRunId && /^\[\[RESUME_SWARM\]\]\s*$/i.test(cleanReply.trim())) {
+        sendJson(res, 200, { ok: true, action: "resume_swarm", runId: resumableRunId });
+        return;
+      }
+      if (cleanReply.trim() === "[[LAUNCH_SWARM]]" || /^\[\[LAUNCH_SWARM\]\]\s*$/i.test(cleanReply.trim())) {
+        sendJson(res, 200, { ok: true, action: "launch_swarm" });
+        return;
+      }
+      sendJson(res, 200, { ok: true, action: "reply", reply: cleanReply });
       return;
     }
 
@@ -1083,6 +1508,34 @@ const server = createServer(async (req, res) => {
         return;
       }
       sendJson(res, 200, { ok: true, runs: listSavedRuns(check.path) });
+      return;
+    }
+
+    const deleteMatch = url.pathname.match(/^\/api\/runs\/([^/]+)$/);
+    if (req.method === "DELETE" && deleteMatch) {
+      const runId = decodeURIComponent(deleteMatch[1]);
+      if (!/^hypo-[a-z0-9-]+$/i.test(runId)) {
+        sendJson(res, 400, { ok: false, error: "Invalid runId." });
+        return;
+      }
+      const rawFolder = url.searchParams.get("targetFolder") || "";
+      const check = validateFolder(rawFolder);
+      if (!check.ok || !("path" in check) || !check.path) {
+        sendJson(res, 400, { ok: false, error: "Valid targetFolder is required." });
+        return;
+      }
+      const existing = activeRuns.get(runId);
+      if (existing) {
+        existing.stopRequested = true;
+        existing.orchestrator?.requestStop("Run deleted by user");
+        activeRuns.delete(runId);
+      }
+      const runDir = path.join(check.path, ".hypo", "ui-runs", runId);
+      if (existsSync(runDir)) {
+        const { rmSync } = await import("node:fs");
+        rmSync(runDir, { recursive: true, force: true });
+      }
+      sendJson(res, 200, { ok: true, runId, deleted: true });
       return;
     }
 
@@ -1138,7 +1591,12 @@ const server = createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const rawFolder = typeof body.targetFolder === "string" ? body.targetFolder : "";
       const objectiveText = typeof body.objective === "string" ? body.objective.trim() : "";
-      const historyContext = formatChatHistory(body.history);
+      const historyContext = [
+        formatChatHistory(body.history),
+        formatAttachmentsContext(body.attachments),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       const isFollowUp = Array.isArray(body.history) && body.history.length > 0;
       const approvalMode: "readonly" | "manual" | "auto" =
         body.approvalMode === "auto" || body.approvalMode === "readonly" || body.approvalMode === "manual"
@@ -1199,6 +1657,96 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    const reportMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/report$/);
+    if (req.method === "GET" && reportMatch) {
+      const runId = decodeURIComponent(reportMatch[1]);
+      const run = activeRuns.get(runId);
+      if (!run) {
+        sendJson(res, 404, { ok: false, error: "Run not found." });
+        return;
+      }
+      const reportsDir = path.join(run.stateDir, "reports");
+      const reportPaths = generateMorningReports(run.stateDir, reportsDir, {
+        title: `Project-Hypo Report — ${run.objective.slice(0, 64)}`,
+      });
+      const mdPath = path.join(reportsDir, "morning-report.md");
+      const htmlPath = path.join(reportsDir, "morning-report.html");
+      const markdown = existsSync(mdPath) ? readFileSync(mdPath, "utf8") : "";
+
+      // Collect preserved worktree branches from checkpoint artifacts
+      const cp = new SwarmCheckpointStore(run.checkpointPath).load();
+      const worktrees: Array<{ branch: string; worktreePath: string; agentId: string }> = [];
+      const seenBranches = new Set<string>();
+      for (const cycle of cp?.cycles ?? []) {
+        for (const [agentId, resItem] of Object.entries(cycle.agentResults)) {
+          const wt = resItem.artifacts.find((a) => a.startsWith("worktree:"))?.slice("worktree:".length);
+          const br = resItem.artifacts.find((a) => a.startsWith("branch:"))?.slice("branch:".length);
+          if (wt && br && !seenBranches.has(br)) {
+            seenBranches.add(br);
+            worktrees.push({ branch: br, worktreePath: wt, agentId });
+          }
+        }
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        runId,
+        mdPath: reportPaths.markdownPath ?? mdPath,
+        htmlPath: reportPaths.htmlPath ?? htmlPath,
+        markdown,
+        worktrees,
+      });
+      return;
+    }
+
+    const mergeMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/worktree\/merge$/);
+    if (req.method === "POST" && mergeMatch) {
+      const run = activeRuns.get(decodeURIComponent(mergeMatch[1]));
+      if (!run) {
+        sendJson(res, 404, { ok: false, error: "Run not found." });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const branch = typeof body.branch === "string" ? body.branch.trim() : "";
+      if (!branch) {
+        sendJson(res, 400, { ok: false, error: "branch is required." });
+        return;
+      }
+      const { stdout, stderr } = await execFileAsync(
+        "git",
+        ["merge", "--no-ff", branch, "-m", `Merge ${branch} from Project-Hypo run ${run.runId}`],
+        { cwd: run.targetFolder, windowsHide: true },
+      );
+      sendJson(res, 200, { ok: true, branch, stdout: stdout.trim(), stderr: stderr.trim() });
+      return;
+    }
+
+    const discardMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/worktree\/discard$/);
+    if (req.method === "POST" && discardMatch) {
+      const run = activeRuns.get(decodeURIComponent(discardMatch[1]));
+      if (!run) {
+        sendJson(res, 404, { ok: false, error: "Run not found." });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const branch = typeof body.branch === "string" ? body.branch.trim() : "";
+      const worktreePath = typeof body.worktreePath === "string" ? body.worktreePath.trim() : "";
+      if (worktreePath && existsSync(worktreePath)) {
+        await execFileAsync("git", ["worktree", "remove", "--force", worktreePath], {
+          cwd: run.targetFolder,
+          windowsHide: true,
+        }).catch(() => {});
+      }
+      if (branch) {
+        await execFileAsync("git", ["branch", "-D", branch], {
+          cwd: run.targetFolder,
+          windowsHide: true,
+        }).catch(() => {});
+      }
+      sendJson(res, 200, { ok: true, branch, discarded: true });
+      return;
+    }
+
     const stopMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/stop$/);
     if (req.method === "POST" && stopMatch) {
       const runId = decodeURIComponent(stopMatch[1]);
@@ -1255,7 +1803,15 @@ const server = createServer(async (req, res) => {
 
     const statusMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/status$/);
     if (req.method === "GET" && statusMatch) {
-      const run = activeRuns.get(decodeURIComponent(statusMatch[1]));
+      const runId = decodeURIComponent(statusMatch[1]);
+      let run = activeRuns.get(runId) ?? null;
+      if (!run) {
+        const rawFolder = url.searchParams.get("targetFolder") || "";
+        const check = validateFolder(rawFolder);
+        if (check.ok && "path" in check && check.path) {
+          run = hydrateSavedRun(check.path, runId);
+        }
+      }
       if (!run) {
         sendJson(res, 404, { ok: false, error: "Run not found." });
         return;

@@ -128,3 +128,30 @@ body {
     hypo-badge-drop 1.05s cubic-bezier(0.22, 1, 0.36, 1) both,
     hypo-badge-sway 4.8s ease-in-out 1.05s infinite;
 }
+
+/* KaTeX typography & layout polish */
+.chat-markdown .katex {
+  font-size: 1.08em;
+  color: inherit;
+  caret-color: transparent !important;
+}
+.chat-markdown .katex-display {
+  margin: 0.65rem 0;
+  padding: 0.55rem 0.25rem;
+  overflow-x: auto;
+  line-height: 1.5;
+  caret-color: transparent !important;
+  outline: none !important;
+}
+.chat-markdown .katex-display > .katex {
+  font-size: 1.24em;
+}
+.chat-markdown .katex-mathml {
+  display: none !important;
+}
+.chat-markdown .katex .fbox,
+.chat-markdown .katex .fcolorbox {
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}

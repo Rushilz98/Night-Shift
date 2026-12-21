@@ -15,3 +15,17 @@ cwd = 'C:\Users\rushi\Documents\Night-sfit\Project-Hypo'
 
 [mcp.servers.project-hypo.permissions]
 default = "ask"
+
+[mcp.servers.hypo-research]
+enabled = true
+transport = "stdio"
+command = "node"
+args = [
+    "node_modules/tsx/dist/cli.mjs",
+    "src/mcp/research-tools.ts",
+]
+required = false
+cwd = 'C:\Users\rushi\Documents\Night-sfit\Project-Hypo'
+
+[mcp.servers.hypo-research.permissions]
+default = "allow"

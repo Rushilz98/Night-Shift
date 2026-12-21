@@ -7,6 +7,7 @@ import type { StreamUiEvent } from "./claude-stream.js";
 
 export interface StreamingOmegaCallbacks {
   onThinkingChunk?: (text: string) => void;
+  onDelta?: (delta: string) => void;
   onEvent?: (event: StreamUiEvent) => void;
   /** Use "chat" for direct conversational replies (no JSON block instructions). Default: "json". */
   mode?: "json" | "chat";
@@ -151,6 +152,7 @@ export function createStreamingOmegaTransport(
         // Capture streaming text deltas without spamming the console
         if (type === "model.delta" && typeof parsed.text === "string") {
           streamedText += parsed.text;
+          callbacks.onDelta?.(parsed.text);
 
           // Live-extract human-readable reasoningSummary straight into the Thinking card
           const reasoningMatch = /"reasoningSummary"\s*:\s*"((?:\\.|[^"\\])*)/.exec(streamedText);
@@ -178,7 +180,7 @@ export function createStreamingOmegaTransport(
               seenPlannedRoles.add(agentId);
               console.log(`[omega-stream] planned agent: ${label} (${agentId})`);
               callbacks.onEvent?.({
-                id: `plan-${agentId}`,
+                id: `plan-${agentId}-${Date.now().toString(36)}-${++eventCount}`,
                 kind: "think",
                 label: "Designing agent",
                 subject: label,

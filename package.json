@@ -10,6 +10,7 @@
     "ui:api": "tsx src/ui/server.ts",
     "ui:build": "npm --prefix web run build",
     "mcp": "node dist/src/mcp/server.js",
+    "mcp:research": "tsx src/mcp/research-tools.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/**/*.test.ts",
     "smoke:knowledge": "tsx scripts/smoke-knowledge.ts",

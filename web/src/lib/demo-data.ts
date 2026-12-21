@@ -65,6 +65,8 @@ export interface DemoTurn {
   swarmStatus: "assigning" | "running" | "done";
   subagents: DemoSubagent[];
   waves?: SwarmWave[];
+  resumedFromTurnId?: string;
+  resumeAfterWave?: number;
   expandedAgentId: string | null;
   pendingDecisions?: Array<{ id: string; title: string; reason: string; status: string }>;
 }

@@ -65,7 +65,7 @@ export function ThinkingCard({ title, lines, open, done, onToggle }: ThinkingCar
       </button>
 
       <AnimatePresence initial={false}>
-        {open && (
+        {open && lines.length > 0 && (
           <motion.div
             key="body"
             initial={{ height: 0, opacity: 0 }}
