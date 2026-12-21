@@ -7,6 +7,7 @@
     "build:studio": "tsc -p tsconfig.studio.json",
     "studio": "npm run build:studio && omega dev --reload off",
     "ui:dev": "npm --prefix web run dev",
+    "ui:api": "tsx src/ui/server.ts",
     "ui:build": "npm --prefix web run build",
     "mcp": "node dist/src/mcp/server.js",
     "typecheck": "tsc --noEmit",

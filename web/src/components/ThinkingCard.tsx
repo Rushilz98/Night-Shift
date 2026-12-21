@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Lightbulb } from "lucide-react";
 
 interface ThinkingCardProps {
@@ -12,45 +13,83 @@ interface ThinkingCardProps {
 
 export function ThinkingCard({ title, lines, open, done, onToggle }: ThinkingCardProps) {
   return (
-    <div className="rounded-lg border border-border-subtle bg-surface-secondary/70 overflow-hidden">
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      className="rounded-xl border border-white/[0.08] bg-[#181818]/90 overflow-hidden shadow-sm shadow-black/30"
+    >
       <button
         type="button"
         onClick={onToggle}
-        className="w-full px-space-3 py-2.5 flex items-center justify-between gap-space-2 text-left hover:bg-surface-elevated/50 transition-colors duration-state-change"
+        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors duration-150"
       >
-        <div className="flex items-center gap-space-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <Lightbulb
-            className={`w-4 h-4 shrink-0 ${done ? "text-text-secondary" : "text-primary animate-pulse"}`}
+            className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+              done ? "text-text-secondary" : "text-primary"
+            }`}
           />
           <span
-            className={`font-title text-title-sm shrink-0 ${
-              done ? "text-text-primary" : "anim-shimmer-text"
+            className={`font-title text-[13px] font-medium shrink-0 ${
+              done ? "text-text-primary/90" : "anim-shimmer-text"
             }`}
           >
             {done ? "Thought" : "Thinking"}
           </span>
-          <span className="text-border-subtle shrink-0">|</span>
-          <span className="font-body text-body-sm text-text-secondary truncate">{title}</span>
+          <span className="text-white/15 shrink-0">|</span>
+          <span className="font-body text-[12.5px] text-text-secondary truncate">
+            {title}
+          </span>
         </div>
-        <ChevronDown
-          className={`w-4 h-4 text-text-secondary shrink-0 transition-transform duration-150 ${
-            open ? "rotate-0" : "-rotate-90"
-          }`}
-        />
+
+        <div className="flex items-center gap-2 shrink-0">
+          {!done && (
+            <span className="flex items-center gap-0.5" aria-hidden="true">
+              {[0, 1, 2].map((d) => (
+                <span
+                  key={d}
+                  style={{ animationDelay: `${d * 140}ms` }}
+                  className="w-1 h-1 rounded-full bg-text-secondary anim-dot-wave"
+                />
+              ))}
+            </span>
+          )}
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-text-secondary transition-transform duration-200 ${
+              open ? "rotate-0" : "-rotate-90"
+            }`}
+          />
+        </div>
       </button>
 
-      {open && (
-        <div className="px-space-4 pb-space-3 pt-space-1 border-t border-border-subtle/60 flex flex-col gap-1.5">
-          {lines.map((line, i) => (
-            <div key={i} className="font-body text-body-sm text-text-secondary leading-relaxed">
-              {line}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-3.5 pt-2 border-t border-white/[0.06] flex flex-col gap-2">
+              {lines.map((line, i) => (
+                <motion.p
+                  key={`${i}-${line.slice(0, 18)}`}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  className="font-body text-[12.5px] text-text-secondary/95 leading-relaxed break-words"
+                >
+                  {line}
+                </motion.p>
+              ))}
             </div>
-          ))}
-          {!done && (
-            <span className="inline-block w-2 h-3.5 bg-text-secondary/70 rounded-[2px] animate-pulse mt-0.5" />
-          )}
-        </div>
-      )}
-    </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

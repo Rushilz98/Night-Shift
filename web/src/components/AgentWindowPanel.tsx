@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Download,
@@ -16,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
+import { CodeBlock } from "./CodeBlock";
 import type { DemoSubagent } from "@/lib/demo-data";
 import {
   getTranscriptForAgent,
@@ -73,11 +75,39 @@ export function AgentWindowPanel({
     agents.findIndex((a) => a.id === selectedAgentId),
   );
   const active = agents[activeIdx] ?? agents[0];
-  const entries = active ? getTranscriptForAgent(active.id) : [];
+  const isLive = Boolean(active?.liveEntries);
+  const entries = active ? (active.liveEntries ?? getTranscriptForAgent(active.id)) : [];
+  const prevStatesRef = useRef<Record<string, string>>({});
 
-  // Play a clean live read-only agent transcript stream when opening or switching agents
+  // Fire completion toast automatically whenever ANY live agent finishes (even if viewing another)
+  useEffect(() => {
+    if (!isLive) return;
+    const prev = prevStatesRef.current;
+    let newlyDone: { id: string; name: string } | null = null;
+
+    for (const a of agents) {
+      if (prev[a.id] === "running" && a.state === "done") {
+        newlyDone = { id: a.id, name: a.name };
+      }
+      prev[a.id] = a.state;
+    }
+
+    if (newlyDone) {
+      setCompletionToast({ agentId: newlyDone.id, name: newlyDone.name });
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(() => setCompletionToast(null), 3400);
+    }
+  }, [agents, isLive]);
+
+  // In live mode show real entries immediately; in demo mode play the timed transcript stream
   useEffect(() => {
     if (!active) return;
+
+    if (active.liveEntries) {
+      setVisibleCount(active.liveEntries.length);
+      return;
+    }
+
     setVisibleCount(1);
     setExpandedIds({});
     setCompletionToast(null);
@@ -93,11 +123,9 @@ export function AgentWindowPanel({
       timers.push(
         window.setTimeout(() => {
           setVisibleCount(idx + 1);
-          // Auto-expand the EDIT diff once so it feels alive
           if (entry.type === "tool" && entry.kind === "EDIT") {
             setExpandedIds((prev) => ({ ...prev, [entry.id]: true }));
           }
-          // Show playful white completion pill when the agent finishes
           if (idx === entries.length - 1) {
             setCompletionToast({ agentId: active.id, name: active.name });
             toastTimer.current = window.setTimeout(() => {
@@ -112,17 +140,23 @@ export function AgentWindowPanel({
       for (const id of timers) window.clearTimeout(id);
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
-  }, [active?.id, replayKey, entries.length]);
+  }, [active?.id, active?.state, replayKey, entries.length, isLive]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [visibleCount]);
+    if (!isLive) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [visibleCount, isLive]);
 
   if (!active) return null;
 
-  const isStreaming = visibleCount < entries.length;
+  const isStreaming = isLive ? active.state === "running" : visibleCount < entries.length;
   const visibleEntries = entries.slice(0, visibleCount);
-  const statusText = isStreaming ? "Working..." : "Completed";
+  const statusText = isLive
+    ? active.actionWord
+    : isStreaming
+      ? "Working..."
+      : "Completed";
 
   function toggleExpand(id: string) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -182,7 +216,7 @@ export function AgentWindowPanel({
 
       {/* Live Read-Only Chat Transcript (no user input) */}
       <div className="flex-1 overflow-y-auto bg-surface px-space-6 py-space-5">
-        <div className="mx-auto max-w-xl flex flex-col gap-space-3">
+        <div className="mx-auto max-w-2xl flex flex-col gap-1.5">
           {visibleEntries.map((entry: TranscriptEntry) => {
             if (entry.type === "thought") {
               const open = Boolean(expandedIds[entry.id]);
@@ -191,18 +225,18 @@ export function AgentWindowPanel({
                   <button
                     type="button"
                     onClick={() => toggleExpand(entry.id)}
-                    className="inline-flex items-center gap-1.5 py-1 text-left font-body text-body-sm hover:text-text-primary transition-colors duration-state-change"
+                    className="w-full inline-flex items-center gap-1.5 py-1 px-1 rounded hover:bg-surface-secondary/60 text-left font-body text-[13px] hover:text-text-primary transition-colors duration-150"
                   >
-                    <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-                    <span>{entry.label}</span>
                     {open ? (
-                      <ChevronDown className="w-3.5 h-3.5" />
+                      <ChevronDown className="w-3.5 h-3.5 text-text-secondary/80 shrink-0" />
                     ) : (
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-3.5 h-3.5 text-text-secondary/80 shrink-0" />
                     )}
+                    <Lightbulb className="w-3.5 h-3.5 shrink-0 text-text-secondary/80" />
+                    <span className="truncate">{entry.label}</span>
                   </button>
                   {open && (
-                    <div className="mt-1 ml-2 border-l border-border-subtle pl-space-3 flex flex-col gap-1 font-body text-body-sm text-text-secondary/90 leading-relaxed">
+                    <div className="mt-1 mb-2 ml-5 border-l border-border-subtle pl-3 flex flex-col gap-1 font-body text-[12.5px] text-text-secondary/90 leading-relaxed whitespace-pre-wrap break-words">
                       {entry.lines.map((line, i) => (
                         <p key={i}>{line}</p>
                       ))}
@@ -216,59 +250,129 @@ export function AgentWindowPanel({
               return (
                 <p
                   key={entry.id}
-                  className="anim-enter font-body text-body-md text-text-primary/95 leading-relaxed"
+                  className="anim-enter py-2 font-body text-[13.5px] text-text-primary/95 leading-relaxed whitespace-pre-wrap break-words"
                 >
                   {entry.content}
                 </p>
               );
             }
 
-            // Compact collapsible single-line tool row (like Claude Code / Antigravity)
-            const Icon = TOOL_ICON[entry.kind];
+            // Borderless chevron tool row matching Tirion / Claude Code / Antigravity
             const open = Boolean(expandedIds[entry.id]);
+            const isError = entry.label.startsWith("Error");
             return (
               <div key={entry.id} className="anim-enter flex flex-col">
                 <button
                   type="button"
                   onClick={() => toggleExpand(entry.id)}
-                  className="w-fit max-w-full inline-flex items-center gap-2 rounded-md border border-border-subtle bg-surface-secondary/70 px-2.5 py-1.5 text-left hover:bg-surface-elevated transition-colors duration-state-change"
+                  className="w-full inline-flex items-center gap-1.5 py-1 px-1 rounded hover:bg-surface-secondary/60 text-left transition-colors duration-150"
                 >
-                  <Icon className="w-3.5 h-3.5 text-text-secondary shrink-0" />
-                  <span className="font-body text-body-sm text-text-primary truncate">
+                  {open ? (
+                    <ChevronDown className="w-3.5 h-3.5 text-text-secondary/80 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 text-text-secondary/80 shrink-0" />
+                  )}
+                  <Check
+                    className={`w-3.5 h-3.5 shrink-0 ${isError ? "text-error" : "text-text-secondary/80"}`}
+                  />
+                  <span
+                    className={`font-body text-[13px] truncate ${
+                      isError ? "text-error" : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
                     {entry.label}
                   </span>
                   {entry.meta && (
-                    <span className="font-mono text-[11px] text-text-secondary shrink-0">
+                    <span className="ml-auto font-mono text-[11px] text-text-secondary/70 shrink-0">
                       {entry.meta}
                     </span>
                   )}
-                  {open ? (
-                    <ChevronDown className="w-3 h-3 text-text-secondary shrink-0" />
-                  ) : (
-                    <ChevronRight className="w-3 h-3 text-text-secondary shrink-0" />
-                  )}
                 </button>
 
-                {open && (entry.diff || entry.output) && (
-                  <pre className="mt-1.5 overflow-x-auto rounded-md border border-border-subtle bg-surface-secondary/50 px-3 py-2 font-mono text-[11px] leading-5 text-text-secondary">
-                    {entry.diff
-                      ? entry.diff.map((line, li) => (
+                {open && (entry.diff || entry.output) && (() => {
+                  const isProse =
+                    !entry.diff &&
+                    (entry.label.startsWith("Findings") ||
+                      entry.label.startsWith("Uncertainties") ||
+                      entry.label.startsWith("Recommended") ||
+                      entry.label.startsWith("Artifacts") ||
+                      entry.label.startsWith("Memory"));
+                  if (isProse) {
+                    const rawLines = (entry.output || "")
+                      .split(/\r?\n/)
+                      .map((l) => l.trim())
+                      .filter(Boolean);
+
+                    const renderInlineCode = (text: string) =>
+                      text.split(/(`[^`]+`)/g).map((part, idx) =>
+                        part.startsWith("`") && part.endsWith("`") ? (
+                          <code
+                            key={idx}
+                            className="inline-block whitespace-nowrap max-w-full overflow-x-auto align-baseline rounded bg-surface-secondary border border-border-subtle px-1.5 py-px font-mono text-[11px] leading-[1.35] text-text-primary"
+                          >
+                            {part.slice(1, -1)}
+                          </code>
+                        ) : (
+                          <span key={idx}>{part}</span>
+                        ),
+                      );
+
+                    return (
+                      <div className="mt-1.5 mb-2 ml-5 border-l border-border-subtle pl-3.5 py-1 flex flex-col gap-2.5">
+                        {rawLines.map((line, li) => {
+                          const match = /^(\d+)\.\s+(.*)$/.exec(line);
+                          if (match) {
+                            return (
+                              <div key={li} className="flex items-start gap-2.5 font-body text-[12.5px] leading-relaxed text-text-primary/90">
+                                <span className="mt-0.5 inline-flex h-4.5 min-w-[18px] items-center justify-center rounded bg-surface-elevated px-1 font-mono text-[10px] font-medium text-text-secondary shrink-0">
+                                  {match[1]}
+                                </span>
+                                <p className="flex-1 min-w-0 break-words">
+                                  {renderInlineCode(match[2])}
+                                </p>
+                              </div>
+                            );
+                          }
+                          return (
+                            <p
+                              key={li}
+                              className="font-body text-[12.5px] leading-relaxed text-text-primary/90 break-words"
+                            >
+                              {renderInlineCode(line)}
+                            </p>
+                          );
+                        })}
+                      </div>
+                    );
+                  }
+                  if (entry.diff) {
+                    return (
+                      <pre className="mt-1 ml-5 max-h-[380px] overflow-auto rounded-lg border border-border-subtle bg-[#141414] px-3 py-2.5 font-mono text-[11.5px] leading-5">
+                        {entry.diff.map((line, li) => (
                           <div
                             key={li}
                             className={
                               line.startsWith("+")
-                                ? "text-success"
+                                ? "text-[#73C991]"
                                 : line.startsWith("-")
-                                  ? "text-error"
+                                  ? "text-[#F48771]"
                                   : "text-text-secondary"
                             }
                           >
                             {line}
                           </div>
-                        ))
-                      : entry.output}
-                  </pre>
-                )}
+                        ))}
+                      </pre>
+                    );
+                  }
+                  return (
+                    <CodeBlock
+                      code={entry.output || ""}
+                      label={entry.label}
+                      kind={entry.kind}
+                    />
+                  );
+                })()}
               </div>
             );
           })}

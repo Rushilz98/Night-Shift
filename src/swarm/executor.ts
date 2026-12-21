@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import type { ResearchBrain } from "../engine/brain.js";
 import type { NightShiftLogger } from "../logging/night-shift-logger.js";
@@ -459,6 +460,21 @@ export class SwarmDagExecutor {
           preserveWorktree = true;
           artifacts.push(`worktree:${worktree.path}`);
           artifacts.push(`branch:${worktree.branch}`);
+          try {
+            const rawDiff = execFileSync("git", ["diff", "--", ...changedFiles], {
+              cwd: worktree.path,
+              encoding: "utf8",
+              timeout: 8000,
+              windowsHide: true,
+            }).trim();
+            if (rawDiff) {
+              const clipped =
+                rawDiff.length > 3500 ? `${rawDiff.slice(0, 3500)}\n... (diff truncated)` : rawDiff;
+              artifacts.push(`patch-diff:\n${clipped}`);
+            }
+          } catch {
+            // Non-fatal: reviewer still receives changedFiles & worktree path
+          }
         }
         if (!policy.passed) {
           const violations = policy.findings.map((f) => f.message).join("; ");

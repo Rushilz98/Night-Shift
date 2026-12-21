@@ -127,14 +127,14 @@ export function AgentBadgePanel({
                 <div className="w-11 h-2.5 rounded-sm bg-[#3A3A3A] border border-white/15 shadow-sm" />
                 <div className="w-1.5 h-3 bg-[#4A4A4A]" />
 
-                <div className="relative -mt-1 w-[300px] h-[390px] rounded-2xl bg-[#F5F5F5] text-[#121212] p-5 shadow-2xl shadow-black/70 border border-white/80 flex flex-col justify-between">
-                  <div>
+                <div className="relative -mt-1 w-[300px] h-[416px] rounded-2xl bg-[#F5F5F5] text-[#121212] p-5 shadow-2xl shadow-black/70 border border-white/80 flex flex-col justify-between overflow-hidden">
+                  <div className="flex-1 min-h-0 flex flex-col">
                     {/* Slot cutout */}
-                    <div className="mx-auto mb-3.5 w-10 h-1.5 rounded-full bg-[#181818]" />
+                    <div className="mx-auto mb-3.5 w-10 h-1.5 rounded-full bg-[#181818] shrink-0" />
 
                     {/* Name Pill Bar */}
-                    <div className="w-full rounded-md bg-[#121212] px-3.5 py-2 mb-5">
-                      <span className="font-headline text-[15px] font-medium text-[#F5F5F5] tracking-tight">
+                    <div className="w-full rounded-md bg-[#121212] px-3.5 py-2 mb-4 shrink-0">
+                      <span className="font-headline text-[15px] font-medium text-[#F5F5F5] tracking-tight truncate block">
                         {agent.name}
                       </span>
                     </div>
@@ -147,15 +147,15 @@ export function AgentBadgePanel({
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -6 }}
                           transition={{ duration: 0.16, ease: "easeOut" }}
-                          className="flex flex-col"
+                          className="flex flex-col min-h-0"
                         >
-                          <div className="mb-5">
+                          <div className="mb-4 shrink-0">
                             <AgentAvatar agentId={agent.id} size="xl" />
                           </div>
-                          <h3 className="font-headline text-[18px] font-semibold text-[#121212] leading-snug">
+                          <h3 className="font-headline text-[17px] font-semibold text-[#121212] leading-snug line-clamp-2">
                             {agent.role}
                           </h3>
-                          <p className="mt-1.5 font-body text-[13px] text-[#666666] leading-relaxed">
+                          <p className="mt-1.5 font-body text-[12.5px] text-[#666666] leading-relaxed line-clamp-3">
                             {agent.tagline}
                           </p>
                         </motion.div>

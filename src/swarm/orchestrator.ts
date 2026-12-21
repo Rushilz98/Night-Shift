@@ -156,15 +156,18 @@ function buildPlanPrompt(cycle: number, snapshot: string, limits: SwarmLimits): 
     "- Every spawned agent needs concrete `taskPrompt` instructions and measurable `successCriteria`.",
     "- Include balanced `prosAndCons` (`pros`, `cons`, `risks`) for the cycle plan.",
     "- Keep the team minimal: spawn only agents that add distinct information or execution value.",
+    "- Avoid redundant file reads: instruct non-editing agents to rely on already-verified upstream findings (and attached `patch-diff` artifacts) rather than re-reading unchanged files.",
     "- Protected evaluation files and splits are strictly read-only.",
     "",
     "## Research State Snapshot",
     snapshot,
     "",
     "## Output Format",
+    "Give every agent a short, memorable 1-word human `displayName` (e.g. a first name or sharp callsign like \"Clara\", \"Felix\", \"Grit\", \"Nova\") — distinct across the team. Keep `role` as the full specialist title.",
+    "REUSE: If a specialist from `priorCycles` already has the right context or worktree, you may reuse its exact `id` and `displayName` to continue or refine its task instead of spawning a duplicate; otherwise spawn a new specialist with a new `id`.",
     "Include a single ```json ... ``` block matching this schema (our parser extracts it automatically):",
     "```json",
-    `{"cycle":${cycle},"reasoningSummary":"why this team and DAG topology now","prosAndCons":{"pros":["..."],"cons":["..."],"risks":["..."]},"agents":[{"id":"short-kebab-id","role":"Specific Specialist Title","objective":"clear mission","backend":"omega-claude|tirion-gpt","mode":"ask|plan|build","taskPrompt":"exact self-contained instructions authored for this agent","successCriteria":["measurable check"],"expectedOutputKind":"research_note|cross_domain_proposal|code_patch|diagnosis|critique|synthesis|experiment_spec","dependsOn":[],"inputArtifacts":[],"requiresWorktree":false,"timeoutSeconds":240,"stopCondition":"when this sub-agent must stop early","rationale":"why this agent is needed now"}]}`,
+    `{"cycle":${cycle},"reasoningSummary":"why this team and DAG topology now","prosAndCons":{"pros":["..."],"cons":["..."],"risks":["..."]},"agents":[{"id":"short-kebab-id","displayName":"ShortName","role":"Specific Specialist Title","objective":"clear mission","backend":"omega-claude|tirion-gpt","mode":"ask|plan|build","taskPrompt":"exact self-contained instructions authored for this agent","successCriteria":["measurable check"],"expectedOutputKind":"research_note|cross_domain_proposal|code_patch|diagnosis|critique|synthesis|experiment_spec","dependsOn":[],"inputArtifacts":[],"requiresWorktree":false,"timeoutSeconds":240,"stopCondition":"when this sub-agent must stop early","rationale":"why this agent is needed now"}]}`,
     "```",
   ].join("\n");
 }
@@ -204,6 +207,8 @@ function buildReflectionPrompt(cycle: SwarmCycleRecord, limits: SwarmLimits): st
     JSON.stringify(resultsSummary, null, 2),
     "",
     "## Output Format",
+    "Write `summary` as a clear, concise, conversational update directly to the user (like a teammate reporting back in chat): cover what was found or changed, include exact figures/metrics (or a short markdown table) ONLY when actually measured, and state clearly what is left or happening next. Avoid robotic boilerplate.",
+    "Use only as much time and as many cycles as the task requires: complete with `action: \"complete\"` as soon as the objective and required checks are verified, and continue longer only when genuine work remains or the user explicitly asks for extended exploration. Only use `request_human_decision` for genuinely irreversible or ambiguous trade-offs, not routine defaults already stated by the user.",
     "Include a single ```json ... ``` block matching this schema (our parser extracts it automatically):",
     "```json",
     '{"action":"spawn_next_cycle|request_human_decision|complete|stop","summary":"...","verifiedFindings":["..."],"openUncertainties":["..."],"prosAndCons":{"pros":["..."],"cons":["..."],"risks":["..."]},"revokeAgentIds":[],"stopReason":"optional","nextFocus":"optional","decisionRequest":{"reason":"major_direction_change|ambiguous_objective|missing_resource|recovery_exhausted|methodological_risk","title":"...","summary":"...","options":["..."],"recommendation":"...","impactIfDeferred":"..."}}',
@@ -228,6 +233,9 @@ export class DynamicSwarmOrchestrator {
   private readonly checkpoints: SwarmCheckpointStore;
   private readonly logger: NightShiftLogger;
   private readonly runId: string;
+  private activeExecutor?: SwarmDagExecutor;
+  private stopRequested = false;
+  private stopReason = "";
 
   constructor(opts: SwarmOrchestratorOptions) {
     this.opts = opts;
@@ -244,6 +252,16 @@ export class DynamicSwarmOrchestrator {
       runId: this.runId,
       echoToConsole: opts.echoLogs ?? false,
     });
+  }
+
+  /**
+   * Requests a graceful stop: stops launching new waves/agents while letting
+   * currently executing agents finish and persist cleanly to checkpoint.
+   */
+  requestStop(reason: string): void {
+    this.stopRequested = true;
+    this.stopReason = reason;
+    this.activeExecutor?.requestStop(reason);
   }
 
   async run(): Promise<SwarmOrchestratorSummary> {
@@ -277,6 +295,10 @@ export class DynamicSwarmOrchestrator {
         this.checkpoints.save(state);
       },
     });
+    this.activeExecutor = executor;
+    if (this.stopRequested) {
+      executor.requestStop(this.stopReason || "Stop requested before launch");
+    }
 
     this.logger.log({
       phase: "swarm",
@@ -290,7 +312,11 @@ export class DynamicSwarmOrchestrator {
     });
 
     try {
-      while (state.status === "running" && state.currentCycle <= this.limits.maxCycles) {
+      while (
+        !this.stopRequested &&
+        state.status === "running" &&
+        state.currentCycle <= this.limits.maxCycles
+      ) {
         if (
           this.limits.maxTotalTokens !== undefined &&
           state.totalTokensUsed >= this.limits.maxTotalTokens

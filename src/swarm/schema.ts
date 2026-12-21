@@ -55,6 +55,7 @@ export type SwarmLimitsInput = z.input<typeof SwarmLimitsSchema>;
 
 export const SpawnedAgentSpecSchema = z.object({
   id: z.string().min(1),
+  displayName: z.string().min(1).optional(),
   role: z.string().min(1),
   objective: z.string().min(1),
   backend: SwarmBackendSchema,

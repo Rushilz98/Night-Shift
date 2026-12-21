@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { z } from "zod";
 
-export type BrainBackend = "claude-code" | "anthropic-api";
+export type BrainBackend = "claude-code" | "codex-oauth" | "anthropic-api";
 
 export interface BrainRequest {
   prompt: string;

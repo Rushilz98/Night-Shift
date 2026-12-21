@@ -1,3 +1,5 @@
+import type { TranscriptEntry } from "./agent-stream-mock";
+
 export const MODES = [
   "Omega Autonomous",
   "Omega Read-Only Audit",
@@ -22,6 +24,7 @@ export interface DemoSubagent {
   state: "creating" | "running" | "done";
   progress: number;
   actionWord: string;
+  liveEntries?: TranscriptEntry[];
 }
 
 export type TimelineStepKind = "read" | "think" | "todo" | "terminal" | "search" | "note";
@@ -35,8 +38,18 @@ export interface TimelineStep {
   detail: string;
 }
 
+export interface SwarmWave {
+  index: number;
+  reasoningSummary: string;
+  reflection: string | null;
+  agents: DemoSubagent[];
+  status: "assigning" | "running" | "done";
+}
+
 export interface DemoTurn {
   id: string;
+  liveRunId?: string;
+  targetFolder: string;
   prompt: string;
   thinkingTitle: string;
   thinkingLines: string[];
@@ -51,7 +64,9 @@ export interface DemoTurn {
   swarmVisibleCount: number;
   swarmStatus: "assigning" | "running" | "done";
   subagents: DemoSubagent[];
+  waves?: SwarmWave[];
   expandedAgentId: string | null;
+  pendingDecisions?: Array<{ id: string; title: string; reason: string; status: string }>;
 }
 
 export const INITIAL_RUNS: RunItem[] = [
