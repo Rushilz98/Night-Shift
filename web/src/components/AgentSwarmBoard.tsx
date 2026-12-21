@@ -82,9 +82,23 @@ export function AgentSwarmBoard({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {isHovered && (
-                      <span className="font-label text-label-sm text-text-secondary">Viewing</span>
-                    )}
+                    <span
+                      className={`font-label text-label-sm ${
+                        isHovered
+                          ? "text-text-primary"
+                          : agent.state === "done"
+                            ? "text-success"
+                            : agent.state === "running"
+                              ? "text-text-secondary"
+                              : "text-text-secondary/60"
+                      }`}
+                    >
+                      {isHovered
+                        ? "Viewing"
+                        : agent.state === "done"
+                          ? "Completed"
+                          : agent.actionWord}
+                    </span>
                     <span className="font-mono text-mono-sm text-text-secondary tabular-nums">
                       {String(idx + 1).padStart(2, "0")}
                     </span>
@@ -108,24 +122,31 @@ export function AgentSwarmBoard({
                     <span className="font-body text-body-sm truncate">{agent.task}</span>
                   </div>
 
-                  {/* Dot-matrix wave progress indicator */}
-                  <div aria-hidden="true" className="grid grid-cols-10 gap-[2.5px] shrink-0">
+                  {/* Dot-matrix progressive gauge (fills left-to-right column by column) */}
+                  <div
+                    aria-hidden="true"
+                    title={`${Math.round(agent.progress)}%`}
+                    className="grid grid-cols-10 gap-[2.5px] shrink-0"
+                  >
                     {Array.from({ length: 20 }).map((_, d) => {
                       const col = d % 10;
-                      const style =
-                        agent.state === "running"
-                          ? { animationDelay: `${col * 75}ms` }
-                          : undefined;
+                      const filledCols =
+                        agent.state === "done"
+                          ? 10
+                          : Math.min(10, Math.round((agent.progress / 100) * 10));
+                      const isFilled = col < filledCols;
+                      const isLeading = agent.state === "running" && col === filledCols;
                       const cls =
                         agent.state === "done"
                           ? "bg-success"
-                          : agent.state === "running"
-                            ? "bg-text-primary anim-dot-wave"
-                            : "bg-border-subtle/70";
+                          : isFilled
+                            ? "bg-success/85"
+                            : isLeading
+                              ? "bg-text-primary anim-dot-wave"
+                              : "bg-border-subtle/60";
                       return (
                         <span
                           key={d}
-                          style={style}
                           className={`w-[2.5px] h-[2.5px] rounded-full transition-colors duration-300 ${cls}`}
                         />
                       );
@@ -184,10 +205,12 @@ export function AgentSwarmBoard({
           {status === "assigning"
             ? "Assigning tasks.."
             : status === "running"
-              ? "Running tasks in parallel.."
+              ? `Running tasks in parallel (${agents.filter((a) => a.state === "done").length}/${totalTasks})..`
               : `All ${totalTasks} tasks completed`}
         </span>
-        {status === "done" && <span className="w-2 h-2 rounded-full bg-success" />}
+        {status === "running" && (
+          <span className="w-2 h-2 rounded-full bg-text-primary/80 animate-pulse" />
+        )}
       </div>
     </div>
   );

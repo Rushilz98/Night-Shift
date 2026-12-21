@@ -207,6 +207,33 @@ export default function HomePage() {
     });
 
     const swarmRunMs = swarmStartMs + 350 + totalAgents * 550 + 500;
+    const progressStages: Record<string, Array<{ word: string; pct: number }>> = {
+      diag: [
+        { word: "Reading", pct: 25 },
+        { word: "Profiling", pct: 55 },
+        { word: "Analyzing", pct: 85 },
+        { word: "Completed", pct: 100 },
+      ],
+      scout: [
+        { word: "Searching", pct: 20 },
+        { word: "Reading", pct: 55 },
+        { word: "Summarizing", pct: 80 },
+        { word: "Completed", pct: 100 },
+      ],
+      worker: [
+        { word: "Branching", pct: 20 },
+        { word: isReadOnly ? "Reading" : "Editing", pct: 50 },
+        { word: isReadOnly ? "Reviewing" : "Patching", pct: 80 },
+        { word: "Completed", pct: 100 },
+      ],
+      verifier: [
+        { word: "Downloading", pct: 20 },
+        { word: "Training", pct: 50 },
+        { word: "Evaluating", pct: 80 },
+        { word: "Completed", pct: 100 },
+      ],
+    };
+
     timersRef.current.push(
       window.setTimeout(() => {
         setTurns((prev) =>
@@ -215,7 +242,12 @@ export default function HomePage() {
               ? {
                   ...t,
                   swarmStatus: "running",
-                  subagents: t.subagents.map((a) => ({ ...a, state: "running" })),
+                  subagents: t.subagents.map((a) => ({
+                    ...a,
+                    state: "running",
+                    progress: 10,
+                    actionWord: progressStages[a.id]?.[0]?.word ?? "Working",
+                  })),
                 }
               : t,
           ),
@@ -223,29 +255,49 @@ export default function HomePage() {
       }, swarmRunMs),
     );
 
-    subagents.forEach((_, idx) => {
-      timersRef.current.push(
-        window.setTimeout(() => {
-          setTurns((prev) =>
-            prev.map((t) =>
-              t.id === turnId
-                ? {
-                    ...t,
-                    swarmStatus: idx === totalAgents - 1 ? "done" : "running",
-                    subagents: t.subagents.map((a, i) =>
-                      i === idx ? { ...a, state: "done" } : a,
-                    ),
-                  }
-                : t,
-            ),
-          );
-          if (idx === totalAgents - 1) {
-            setRuns((prev) =>
-              prev.map((r) => (r.id === newRunId ? { ...r, status: "success" } : r)),
+    const completedSet = new Set<string>();
+    subagents.forEach((agent, idx) => {
+      const stages = progressStages[agent.id] ?? [
+        { word: "Working", pct: 40 },
+        { word: "Reviewing", pct: 80 },
+        { word: "Completed", pct: 100 },
+      ];
+      stages.forEach((stage, sIdx) => {
+        const delay = swarmRunMs + 650 + sIdx * 850 + idx * 320;
+        timersRef.current.push(
+          window.setTimeout(() => {
+            const isDone = stage.pct >= 100;
+            if (isDone) completedSet.add(agent.id);
+            const allDone = completedSet.size === totalAgents;
+
+            setTurns((prev) =>
+              prev.map((t) =>
+                t.id === turnId
+                  ? {
+                      ...t,
+                      swarmStatus: allDone ? "done" : "running",
+                      subagents: t.subagents.map((a) =>
+                        a.id === agent.id
+                          ? {
+                              ...a,
+                              state: isDone ? "done" : "running",
+                              progress: stage.pct,
+                              actionWord: stage.word,
+                            }
+                          : a,
+                      ),
+                    }
+                  : t,
+              ),
             );
-          }
-        }, swarmRunMs + 1400 + idx * 900),
-      );
+            if (allDone) {
+              setRuns((prev) =>
+                prev.map((r) => (r.id === newRunId ? { ...r, status: "success" } : r)),
+              );
+            }
+          }, delay),
+        );
+      });
     });
   }
 

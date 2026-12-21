@@ -20,6 +20,8 @@ export interface DemoSubagent {
   task: string;
   briefLines: string[];
   state: "creating" | "running" | "done";
+  progress: number;
+  actionWord: string;
 }
 
 export type TimelineStepKind = "read" | "think" | "todo" | "terminal" | "search" | "note";
@@ -156,6 +158,8 @@ export function buildMockSubagents(readOnly: boolean): DemoSubagent[] {
         "3. Minimal falsifiable intervention plan for Tirion",
       ],
       state: "creating",
+      progress: 0,
+      actionWord: "Queued",
     },
     {
       id: "scout",
@@ -172,6 +176,8 @@ export function buildMockSubagents(readOnly: boolean): DemoSubagent[] {
         "3. Transferable technique (e.g., L2 decay, IRM, standardization)",
       ],
       state: "creating",
+      progress: 0,
+      actionWord: "Queued",
     },
     {
       id: "worker",
@@ -198,6 +204,8 @@ export function buildMockSubagents(readOnly: boolean): DemoSubagent[] {
             "3. Keep experiments/protocol.json & eval_gate.py untouched",
           ],
       state: "creating",
+      progress: 0,
+      actionWord: "Queued",
     },
     {
       id: "verifier",
@@ -214,6 +222,8 @@ export function buildMockSubagents(readOnly: boolean): DemoSubagent[] {
         "3. Pass/fail recommendation for human review",
       ],
       state: "creating",
+      progress: 0,
+      actionWord: "Queued",
     },
   ];
 }

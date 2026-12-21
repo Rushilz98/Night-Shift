@@ -91,24 +91,24 @@ export function AgentBadgePanel({
             </span>
           </div>
 
-          <div className="flex-1 flex flex-col items-center justify-start px-6 pb-8 overflow-y-auto overflow-x-hidden select-none">
-            {/* Pendulum drop entrance anchored at the top lanyard mount */}
+          <div className="relative flex-1 flex flex-col items-center justify-start px-6 pb-8 overflow-hidden select-none">
+            {/* Pendulum drop entrance anchored well above the top frame edge */}
             <motion.div
               key={agent.id}
-              initial={{ opacity: 0, y: -210, rotate: -18 }}
+              initial={{ opacity: 0, y: -150, rotate: -14 }}
               animate={{ opacity: 1, y: 0, rotate: 0 }}
               transition={{
                 opacity: { duration: 0.22, ease: "easeOut" },
                 y: { type: "spring", stiffness: 120, damping: 14, mass: 1.05 },
                 rotate: { type: "spring", stiffness: 68, damping: 6.5, mass: 1.25 },
               }}
-              style={{ transformOrigin: "top center" }}
+              style={{ transformOrigin: "50% -180px" }}
               className="flex flex-col items-center will-change-transform"
             >
-              {/* Elastic Lanyard Strap */}
+              {/* Elastic Lanyard Strap with deep upper tail so it never detaches/floats */}
               <motion.div
                 style={{ scaleY: strapScaleY, transformOrigin: "top center" }}
-                className="w-9 h-16 bg-[#1B1B1B] border-x border-white/10 shadow-inner relative"
+                className="-mt-48 w-9 h-[256px] bg-[#1B1B1B] border-x border-white/10 shadow-inner relative"
               >
                 <div className="absolute inset-y-0 left-1.5 border-l border-dashed border-white/15" />
                 <div className="absolute inset-y-0 right-1.5 border-r border-dashed border-white/15" />
@@ -149,10 +149,8 @@ export function AgentBadgePanel({
                           transition={{ duration: 0.16, ease: "easeOut" }}
                           className="flex flex-col"
                         >
-                          <div className="w-24 h-24 rounded-xl bg-white border border-black/10 shadow-sm flex items-center justify-center mb-5">
-                            <div className="scale-[1.7] flex items-center justify-center">
-                              <AgentAvatar agentId={agent.id} size="lg" />
-                            </div>
+                          <div className="mb-5">
+                            <AgentAvatar agentId={agent.id} size="xl" />
                           </div>
                           <h3 className="font-headline text-[18px] font-semibold text-[#121212] leading-snug">
                             {agent.role}

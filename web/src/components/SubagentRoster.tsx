@@ -158,9 +158,6 @@ export function SubagentRoster({
                 <span className="font-title text-title-sm text-text-primary truncate">
                   {agent.name}
                 </span>
-                {agent.state === "done" && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-success shrink-0" />
-                )}
               </div>
               <ChevronRight className="w-3.5 h-3.5 text-text-secondary shrink-0" />
             </button>
