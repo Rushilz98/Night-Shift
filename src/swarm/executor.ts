@@ -362,6 +362,7 @@ export class SwarmDagExecutor {
     }
 
     let worktree: ManagedWorktree | undefined;
+    let preserveWorktree = false;
     try {
       if (requiresIsolation && this.opts.worktreeManager) {
         worktree = this.opts.worktreeManager.create(`swarm-c${cycle.cycle}-${agent.id}`);
@@ -397,6 +398,8 @@ export class SwarmDagExecutor {
       }
 
       // Tirion GPT 6 Luna worker branch
+      // Keep sessions persisted (ephemeral: false) so each spawned worker is inspectable
+      // directly inside Tirion IDE's sidebar without `unknown session id`.
       const tirionRes = await this.opts.worker.run(
         {
           prompt,
@@ -404,7 +407,7 @@ export class SwarmDagExecutor {
           mode: agent.mode,
           timeoutSeconds: agent.timeoutSeconds,
           outputSchema: SWARM_AGENT_OUTPUT_JSON_SCHEMA,
-          ephemeral: true,
+          ephemeral: false,
         },
         SwarmAgentStructuredPayloadSchema,
       );
@@ -451,6 +454,11 @@ export class SwarmDagExecutor {
         }
         if (tirionRes.omegaSubagentSessionId) {
           artifacts.push(`omega-subagent:${tirionRes.omegaSubagentSessionId}`);
+        }
+        if (policy.passed && changedFiles.length > 0) {
+          preserveWorktree = true;
+          artifacts.push(`worktree:${worktree.path}`);
+          artifacts.push(`branch:${worktree.branch}`);
         }
         if (!policy.passed) {
           const violations = policy.findings.map((f) => f.message).join("; ");
@@ -538,7 +546,7 @@ export class SwarmDagExecutor {
         error: message,
       };
     } finally {
-      if (worktree && this.opts.worktreeManager) {
+      if (worktree && this.opts.worktreeManager && !preserveWorktree) {
         this.opts.worktreeManager.remove(worktree, { deleteBranch: true });
       }
     }

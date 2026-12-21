@@ -1,7 +1,7 @@
 {
   "id": "project-hypo-workflow",
-  "name": "Project-Hypo Workflow",
-  "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+  "name": "Project-Hypo Research Workflow",
+  "description": "Omega plans and governs every step; Tirion executes every code edit in an isolated git worktree (Recipe 52) after approval; policy_gate verifies protected paths & secrets (SonarQube seam ready).",
   "entryNodeIds": [
     "input"
   ],
@@ -10,21 +10,21 @@
     {
       "id": "input",
       "kind": "input",
-      "label": "User input",
-      "description": "Initial request or multimodal turn."
+      "label": "Research Input",
+      "description": "JSON input with { task, mode?, targetDir?, taskId? }."
     },
     {
-      "id": "agent",
+      "id": "plan_research",
       "kind": "agent",
-      "label": "Project-Hypo",
-      "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+      "label": "Plan Research (Omega)",
+      "description": "Omega formulates the research plan, hypothesis, and bounded Tirion task.",
       "config": {
         "agent": {
           "id": "project-hypo",
           "name": "Project-Hypo",
-          "instructions": "Operate as Research Analyst Project-hypo Agent. User goal: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.. Convert each request into an explicit plan before using tools. Assemble cited context from memory and attached files before making decisions. Prefer deterministic workflow steps for routing, checks, approvals, and finalization. Use tools only when their output is needed and summarize the evidence they return. Escalate or ask for approval before risky, irreversible, external, or policy-sensitive actions. For research work, cite primary sources, separate direct evidence from inference, and state uncertainty.",
-          "model": "anthropic:claude-sonnet-5",
-          "description": "Research agent generated from builder brief. Signals: research. Brief: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
+          "instructions": "Operate as Research Analyst Project-hypo Agent. User goal: Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.. For any code edit, bug fix, or repository change, always delegate to `delegate_to_tirion` (which runs Tirion in an isolated git worktree via Recipe 52) rather than editing files directly, and verify every patch with `evaluate_patch_policy` before reporting success.",
+          "model": "hypo-auth:claude-code",
+          "description": "Research agent generated from builder brief. Signals: research.",
           "modalities": [
             "text",
             "file",
@@ -66,12 +66,14 @@
           "sandbox": {
             "mode": "local",
             "root": ".omega/workspace",
-            "network": "none",
+            "network": "full",
             "timeoutMs": 90000,
             "inheritEnv": false,
             "commandAllowlist": [
               "node",
-              "python3",
+              "python",
+              "git",
+              "tirion",
               "rg"
             ]
           },
@@ -88,55 +90,17 @@
               "severity": "warn"
             }
           ],
-          "metadata": {
-            "omegaBuilderBrief": {
-              "source": "brief-compiler",
-              "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
-              "category": "research",
-              "signals": [
-                "research"
-              ],
-              "tools": [
-                "web_search",
-                "read_url",
-                "extract_pdf",
-                "quote_sources"
-              ],
-              "skills": [
-                "source-triage",
-                "citation-review"
-              ],
-              "handoffs": [],
-              "recommendedTools": [
-                "web_search",
-                "read_url",
-                "extract_pdf",
-                "quote_sources"
-              ],
-              "recommendedSkills": [
-                "source-triage",
-                "citation-review"
-              ],
-              "recommendedHandoffs": [],
-              "guardrails": [
-                "no-secrets",
-                "cite-uncertainty"
-              ]
-            },
-            "omegaInit": {
-              "source": "omega init",
-              "brief": "Build a Research Analyst for Project-Hypo: Evidence-first research agent with source memory, citation discipline, simulation gates, and safe tool execution.",
-              "generatedAt": "2026-12-19T12:07:37.004Z",
-              "sandboxMode": "local"
-            },
-            "omegaSchemaVersion": "2026-05-25",
-            "omegaSchemaArtifactKind": "agent_spec"
-          },
           "tools": [
             "web_search",
             "read_url",
             "extract_pdf",
-            "quote_sources"
+            "quote_sources",
+            "delegate_to_tirion",
+            "evaluate_patch_policy",
+            "query_knowledge",
+            "record_research_entry",
+            "list_decisions",
+            "resolve_decision"
           ],
           "skills": [
             "source-triage",
@@ -146,40 +110,131 @@
       }
     },
     {
+      "id": "approve_edit",
+      "kind": "approval",
+      "label": "Approve Tirion Edit",
+      "description": "Human-in-the-loop approval before Omega hands the code edit to Tirion.",
+      "config": {
+        "approvalId": "approve_tirion_edit",
+        "reason": "Review the plan before delegating code changes to Tirion in an isolated git worktree.",
+        "required": true
+      }
+    },
+    {
+      "id": "tirion_worker",
+      "kind": "tool",
+      "label": "Tirion Worker (Recipe 52)",
+      "description": "Hands the code change to Tirion inside an isolated git worktree.",
+      "config": {
+        "tool": "delegate_to_tirion",
+        "failOnError": false,
+        "arguments": {
+          "task": "{{input.task}}",
+          "mode": "{{input.mode}}",
+          "taskId": "{{input.taskId}}",
+          "targetDir": "{{input.targetDir}}",
+          "keepWorktree": true
+        }
+      }
+    },
+    {
+      "id": "policy_gate",
+      "kind": "tool",
+      "label": "Policy Gate (+ SonarQube Slot)",
+      "description": "Validates protected paths, diff caps, and secret scans. SonarQube quality gate plugs in here later.",
+      "config": {
+        "tool": "evaluate_patch_policy",
+        "failOnError": false,
+        "arguments": {
+          "workspaceDir": "{{nodes.tirion_worker.output.worktreePath}}"
+        }
+      }
+    },
+    {
+      "id": "record_knowledge",
+      "kind": "tool",
+      "label": "Record Knowledge",
+      "description": "Appends experiment outcome and evidence status to ResearchJournal.",
+      "config": {
+        "tool": "record_research_entry",
+        "failOnError": false,
+        "arguments": {
+          "objectiveId": "studio-workflow",
+          "question": "{{input.task}}",
+          "results": "{{nodes.policy_gate.output}}",
+          "outcome": "observation",
+          "evidenceStatus": "verified",
+          "decisionTaken": "Pending human review/merge of isolated worktree branch.",
+          "addHypothesisNode": true
+        }
+      }
+    },
+    {
       "id": "final",
       "kind": "output",
-      "label": "Final output",
-      "description": "Stable workflow result returned to callers.",
+      "label": "Final Output",
+      "description": "Returns Tirion diff receipt, policy gate result, and recorded journal entry.",
       "config": {
-        "inputFrom": "nodes.agent"
+        "inputFrom": "nodes.record_knowledge"
       }
     }
   ],
   "edges": [
     {
-      "id": "input-agent",
+      "id": "input-plan",
       "source": "input",
-      "target": "agent",
+      "target": "plan_research",
       "kind": "next"
     },
     {
-      "id": "agent-final",
-      "source": "agent",
+      "id": "plan-approve",
+      "source": "plan_research",
+      "target": "approve_edit",
+      "kind": "next"
+    },
+    {
+      "id": "approve-tirion",
+      "source": "approve_edit",
+      "target": "tirion_worker",
+      "kind": "next"
+    },
+    {
+      "id": "tirion-policy",
+      "source": "tirion_worker",
+      "target": "policy_gate",
+      "kind": "next"
+    },
+    {
+      "id": "policy-record",
+      "source": "policy_gate",
+      "target": "record_knowledge",
+      "kind": "next"
+    },
+    {
+      "id": "record-final",
+      "source": "record_knowledge",
       "target": "final",
       "kind": "next"
+    },
+    {
+      "id": "tirion-error-final",
+      "source": "tirion_worker",
+      "target": "final",
+      "kind": "error"
+    },
+    {
+      "id": "policy-error-final",
+      "source": "policy_gate",
+      "target": "final",
+      "kind": "error"
     }
   ],
   "metadata": {
-    "source": "omega-init",
+    "source": "project-hypo/studio",
     "agentId": "project-hypo",
-    "modalities": [
-      "text",
-      "file",
-      "image"
-    ],
-    "tools": [],
-    "skills": [],
-    "handoffs": [],
+    "omegaOrchestrator": true,
+    "delegatedWorker": "tirion-gpt-6-luna",
+    "sonarGate": "deferred",
     "omegaSchemaVersion": "2026-05-25",
     "omegaSchemaArtifactKind": "workflow"
   }

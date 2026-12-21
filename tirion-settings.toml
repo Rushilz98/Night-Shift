@@ -1,0 +1,17 @@
+[mcp]
+
+[mcp.servers]
+
+[mcp.servers.project-hypo]
+enabled = true
+transport = "stdio"
+command = "node"
+args = [
+    "dist/src/mcp/server.js",
+]
+request_timeout_ms = 300000
+required = false
+cwd = 'C:\Users\rushi\Documents\Night-sfit\Project-Hypo'
+
+[mcp.servers.project-hypo.permissions]
+default = "ask"

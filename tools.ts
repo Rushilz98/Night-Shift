@@ -1,4 +1,7 @@
 import { jsonObjectSchema, tool, type JsonObject } from "@future-agi/omega-core";
+import { createProjectHypoTools, projectHypoTools } from "./src/studio/tools.js";
+
+export { createProjectHypoTools, projectHypoTools };
 
 const scaffoldToolInput = jsonObjectSchema({}, {
   additionalProperties: true,

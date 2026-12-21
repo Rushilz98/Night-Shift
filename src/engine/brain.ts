@@ -45,9 +45,21 @@ function resolveOmegaBin(): { bin: string; prefixArgs: string[] } {
  * (supports fenced ```json blocks, raw JSON, or prose wrapping a JSON object).
  */
 export function extractJsonFromText(text: string): unknown {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  if (fenced?.[1]) {
-    return JSON.parse(fenced[1].trim());
+  const jsonFenced = /```json\s*([\s\S]*?)```/i.exec(text);
+  if (jsonFenced?.[1]) {
+    return JSON.parse(jsonFenced[1].trim());
+  }
+  const anyFenced = [...text.matchAll(/```(?:[a-z0-9_-]*)\s*([\s\S]*?)```/gi)];
+  for (const match of anyFenced) {
+    const candidate = match[1]?.trim();
+    if (!candidate || (!candidate.startsWith("{") && !candidate.startsWith("["))) {
+      continue;
+    }
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Skip non-JSON code fences such as ```python blocks.
+    }
   }
   const trimmed = text.trim();
   try {
@@ -160,7 +172,7 @@ function createDefaultTransport(backend: BrainBackend): BrainTransport {
     try {
       const proc = await runProcessNoStdin(bin, args, {
         cwd: request.cwd,
-        timeoutMs: request.timeoutMs ?? 180_000,
+        timeoutMs: request.timeoutMs ?? 300_000,
       });
       const parsed = tryParseJson(proc.stdout);
       return {

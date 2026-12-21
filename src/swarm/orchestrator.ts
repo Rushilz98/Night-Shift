@@ -248,6 +248,16 @@ export class DynamicSwarmOrchestrator {
 
   async run(): Promise<SwarmOrchestratorSummary> {
     const { state, resumed } = this.loadOrInitCheckpoint();
+    if (
+      resumed &&
+      state.status === "paused_decision" &&
+      this.decisions.listPending().length === 0
+    ) {
+      state.status = "running";
+      state.pendingDecisionIds = [];
+      state.currentCycle += 1;
+      this.checkpoints.save(state);
+    }
     const executor = new SwarmDagExecutor({
       rootDir: this.opts.rootDir,
       objective: this.opts.objective,

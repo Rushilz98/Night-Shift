@@ -50,15 +50,18 @@ export class WorktreeManager {
    * Creates a new detached-safe branch + worktree rooted at `baseRef` (default: `HEAD`).
    */
   create(taskId: string, baseRef = "HEAD"): ManagedWorktree {
-    const id = sanitizeId(taskId);
-    const branch = `hypo/${id}`;
-    const targetPath = join(this.worktreesDir, id);
+    const baseId = sanitizeId(taskId);
+    let id = baseId;
+    let branch = `hypo/${id}`;
+    let targetPath = join(this.worktreesDir, id);
 
     if (!existsSync(this.worktreesDir)) {
       mkdirSync(this.worktreesDir, { recursive: true });
     }
-    if (existsSync(targetPath)) {
-      throw new Error(`Worktree path already exists: ${targetPath}`);
+    if (existsSync(targetPath) || this.branchExists(branch)) {
+      id = `${baseId}-${Date.now().toString(36).slice(-5)}`;
+      branch = `hypo/${id}`;
+      targetPath = join(this.worktreesDir, id);
     }
 
     const resolvedBase = this.git(["rev-parse", baseRef]);
@@ -73,6 +76,15 @@ export class WorktreeManager {
       baseRef: resolvedBase,
       repoRoot: this.repoRoot,
     };
+  }
+
+  private branchExists(branch: string): boolean {
+    try {
+      this.git(["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /**
