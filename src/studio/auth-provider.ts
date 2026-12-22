@@ -189,8 +189,15 @@ function buildBridgePrompt(request: ModelRequest): string {
 }
 
 function tryExtractToolCalls(text: string): ToolCall[] | undefined {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  const candidate = fenced?.[1]?.trim() ?? text.trim();
+  let candidate = text.trim();
+  const fenceStart = candidate.indexOf("```");
+  if (fenceStart !== -1) {
+    const afterStart = candidate.indexOf("\n", fenceStart);
+    const fenceEnd = afterStart !== -1 ? candidate.indexOf("```", afterStart + 1) : -1;
+    if (afterStart !== -1 && fenceEnd !== -1) {
+      candidate = candidate.slice(afterStart + 1, fenceEnd).trim();
+    }
+  }
   if (!candidate.startsWith("{") || !candidate.includes("toolCalls")) {
     return undefined;
   }

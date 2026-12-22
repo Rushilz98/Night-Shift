@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -353,7 +354,7 @@ export class TirionWorker {
     request: TirionExecutionRequest,
     validator?: z.ZodType<T, z.ZodTypeDef, unknown>,
   ): Promise<TirionExecutionResult<T>> {
-    const scratchDir = join(tmpdir(), `hypo-tirion-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`);
+    const scratchDir = join(tmpdir(), `hypo-tirion-${Date.now()}-${randomBytes(3).toString("hex")}`);
     mkdirSync(scratchDir, { recursive: true });
 
     const schemaPath = request.outputSchema ? join(scratchDir, "output.schema.json") : undefined;

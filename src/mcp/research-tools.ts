@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import { HypothesisGraph } from "../knowledge/hypothesis-graph.js";
 import { ResearchJournal } from "../knowledge/journal.js";
 import { EvolutionMatrix } from "../knowledge/matrix.js";
+import { LocalRagIndex } from "../knowledge/rag.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -51,8 +52,8 @@ function decodeEntities(raw: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number.parseInt(dec, 10)))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -64,7 +65,7 @@ function stripHtml(html: string): string {
       .replace(/<style[\s\S]*?<\/style>/gi, " ")
       .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
       .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(/<\/?(?:p|div|br|li|h[1-6]|tr|section|article)[^>]*>/gi, "\n")
+      .replace(/<\/?(?:p|div|br|li|h[1-6]|tr|section|article)(?:\s[^>]*)?>/gi, "\n")
       .replace(/<[^>]+>/g, " "),
   )
     .replace(/\n{3,}/g, "\n\n")
@@ -595,6 +596,42 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: "rag_index",
+    description:
+      "Chunk and index a local file, directory, or raw text into Project-Hypo's offline SQLite RAG store (<stateDir>/knowledge/rag.sqlite) so later queries stay small and avoid filling context.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["stateDir"],
+      properties: {
+        stateDir: { type: "string", description: "Path to the .hypo state directory." },
+        dirPath: { type: "string", description: "Optional directory to recursively index (skips node_modules, .git, etc.)." },
+        filePath: { type: "string", description: "Optional single file path to index." },
+        docId: { type: "string", description: "Optional document ID (for text/file indexing)." },
+        source: { type: "string", description: "Optional source label (for raw text indexing)." },
+        text: { type: "string", description: "Optional raw text to index directly." },
+        kind: { type: "string", description: "Optional document kind (code, pdf, doc, note)." },
+      },
+    },
+  },
+  {
+    name: "rag_search",
+    description:
+      "Retrieve only the top-K most relevant chunks from Project-Hypo's offline SQLite RAG store (<stateDir>/knowledge/rag.sqlite) using BM25 + TF-IDF cosine hybrid scoring.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["stateDir", "query"],
+      properties: {
+        stateDir: { type: "string", description: "Path to the .hypo state directory." },
+        query: { type: "string", description: "Natural-language or identifier search query." },
+        topK: { type: "number", description: "Max chunks to return (1-30, default 5)." },
+        docIds: { type: "array", items: { type: "string" }, description: "Optional filter to specific document IDs." },
+        maxChars: { type: "number", description: "Optional max formatted context chars (default 4000)." },
+      },
+    },
+  },
 ] as const;
 
 async function handleToolCall(name: string, args: Record<string, unknown> = {}) {
@@ -657,6 +694,64 @@ async function handleToolCall(name: string, args: Record<string, unknown> = {}) 
           ? (args.metrics as Record<string, number>)
           : undefined,
     });
+  }
+  if (name === "rag_index") {
+    const knowledgeDir = path.join(path.resolve(String(args.stateDir ?? "")), "knowledge");
+    const rag = new LocalRagIndex(knowledgeDir);
+    try {
+      if (typeof args.dirPath === "string" && args.dirPath.trim()) {
+        const res = rag.indexDirectory(args.dirPath.trim());
+        return { ok: true, mode: "directory", ...res, stats: rag.stats() };
+      }
+      if (typeof args.filePath === "string" && args.filePath.trim()) {
+        const abs = path.resolve(args.filePath.trim());
+        const text = readFileSync(abs, "utf8");
+        const rel = path.basename(abs);
+        const res = rag.indexDocument({
+          docId: typeof args.docId === "string" && args.docId.trim() ? args.docId.trim() : `file:${abs}`,
+          source: typeof args.source === "string" && args.source.trim() ? args.source.trim() : rel,
+          kind: typeof args.kind === "string" ? args.kind : "file",
+          text,
+        });
+        return { ok: true, mode: "file", ...res, stats: rag.stats() };
+      }
+      if (typeof args.text === "string" && args.text.trim()) {
+        const docId =
+          typeof args.docId === "string" && args.docId.trim()
+            ? args.docId.trim()
+            : `note:${Date.now().toString(36)}`;
+        const source =
+          typeof args.source === "string" && args.source.trim() ? args.source.trim() : docId;
+        const res = rag.indexDocument({
+          docId,
+          source,
+          kind: typeof args.kind === "string" ? args.kind : "note",
+          text: args.text,
+        });
+        return { ok: true, mode: "text", ...res, stats: rag.stats() };
+      }
+      throw new Error("Provide one of dirPath, filePath, or text.");
+    } finally {
+      rag.close();
+    }
+  }
+  if (name === "rag_search") {
+    const knowledgeDir = path.join(path.resolve(String(args.stateDir ?? "")), "knowledge");
+    const rag = new LocalRagIndex(knowledgeDir);
+    try {
+      const hits = rag.search(String(args.query ?? ""), {
+        topK: typeof args.topK === "number" ? args.topK : 5,
+        docIds: Array.isArray(args.docIds)
+          ? args.docIds.filter((x): x is string => typeof x === "string")
+          : undefined,
+      });
+      const context = LocalRagIndex.formatContext(hits, {
+        maxChars: typeof args.maxChars === "number" ? args.maxChars : 4000,
+      });
+      return { ok: true, count: hits.length, hits, context, stats: rag.stats() };
+    } finally {
+      rag.close();
+    }
   }
   throw new Error(`Unknown tool: ${name}`);
 }

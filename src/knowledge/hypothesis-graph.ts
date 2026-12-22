@@ -28,7 +28,7 @@ export function normalizeSignature(text: string): string {
     .replaceAll(/[^a-z0-9\s]+/g, " ")
     .split(/\s+/)
     .filter((token) => token.length > 2)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(" ");
 }
 

@@ -102,11 +102,10 @@ function createLogger(logPath: string, runId?: string): NightShiftLogger {
 }
 
 function sanitizeTaskSlug(raw: string): string {
-  const cleaned = raw
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9-]+/g, "-")
-    .replaceAll(/^-+|-+$/g, "")
-    .slice(0, 28);
+  let cleaned = raw.toLowerCase().replaceAll(/[^a-z0-9-]+/g, "-");
+  while (cleaned.startsWith("-")) cleaned = cleaned.slice(1);
+  while (cleaned.endsWith("-")) cleaned = cleaned.slice(0, -1);
+  cleaned = cleaned.slice(0, 28);
   return cleaned || "task";
 }
 

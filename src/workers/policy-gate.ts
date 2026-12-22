@@ -71,7 +71,7 @@ function listChangedAndUntrackedFiles(workspaceDir: string, baseRef?: string): s
       files.add(normalizePath(trimmed));
     }
   }
-  return [...files].sort();
+  return [...files].sort((a, b) => a.localeCompare(b));
 }
 
 function countInsertions(workspaceDir: string, changedFiles: string[], baseRef?: string): number {

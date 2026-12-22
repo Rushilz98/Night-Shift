@@ -28,7 +28,7 @@ function stableStringify(value: unknown): string {
     return `[${value.map(stableStringify).join(",")}]`;
   }
   const record = value as Record<string, unknown>;
-  const sortedKeys = Object.keys(record).sort();
+  const sortedKeys = Object.keys(record).sort((a, b) => a.localeCompare(b));
   const pairs = sortedKeys.map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`);
   return `{${pairs.join(",")}}`;
 }

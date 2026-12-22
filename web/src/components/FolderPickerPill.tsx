@@ -22,7 +22,10 @@ interface FolderPickerPillProps {
 }
 
 function folderBasename(raw: string): string {
-  const cleaned = raw.trim().replace(/[\\/]+$/, "");
+  let cleaned = raw.trim();
+  while (cleaned.endsWith("\\") || cleaned.endsWith("/")) {
+    cleaned = cleaned.slice(0, -1);
+  }
   if (!cleaned) return "";
   const parts = cleaned.split(/[\\/]/);
   return parts[parts.length - 1] || cleaned;

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,13 +46,28 @@ function resolveOmegaBin(): { bin: string; prefixArgs: string[] } {
  * (supports fenced ```json blocks, raw JSON, or prose wrapping a JSON object).
  */
 export function extractJsonFromText(text: string): unknown {
-  const jsonFenced = /```json\s*([\s\S]*?)```/i.exec(text);
-  if (jsonFenced?.[1]) {
-    return JSON.parse(jsonFenced[1].trim());
+  // Linear scan over fenced code blocks to avoid regex backtracking
+  let cursor = 0;
+  const fencedBlocks: Array<{ lang: string; body: string }> = [];
+  while (cursor < text.length) {
+    const start = text.indexOf("```", cursor);
+    if (start === -1) break;
+    const headerEnd = text.indexOf("\n", start + 3);
+    if (headerEnd === -1) break;
+    const end = text.indexOf("```", headerEnd + 1);
+    if (end === -1) break;
+    const lang = text.slice(start + 3, headerEnd).trim().toLowerCase();
+    const body = text.slice(headerEnd + 1, end).trim();
+    fencedBlocks.push({ lang, body });
+    cursor = end + 3;
   }
-  const anyFenced = [...text.matchAll(/```(?:[a-z0-9_-]*)\s*([\s\S]*?)```/gi)];
-  for (const match of anyFenced) {
-    const candidate = match[1]?.trim();
+
+  const jsonBlock = fencedBlocks.find((b) => b.lang === "json");
+  if (jsonBlock?.body) {
+    return JSON.parse(jsonBlock.body);
+  }
+  for (const block of fencedBlocks) {
+    const candidate = block.body;
     if (!candidate || (!candidate.startsWith("{") && !candidate.startsWith("["))) {
       continue;
     }
@@ -133,7 +149,7 @@ function createDefaultTransport(backend: BrainBackend): BrainTransport {
     const model = request.model ?? DEFAULT_MODEL;
     const scratchDir = join(
       tmpdir(),
-      `hypo-brain-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      `hypo-brain-${Date.now()}-${randomBytes(3).toString("hex")}`,
     );
     mkdirSync(scratchDir, { recursive: true });
     const taskFilePath = join(scratchDir, "prompt.txt");

@@ -320,15 +320,17 @@ export function AgentWindowPanel({
                     return (
                       <div className="mt-1.5 mb-2 ml-5 border-l border-border-subtle pl-3.5 py-1 flex flex-col gap-2.5">
                         {rawLines.map((line, li) => {
-                          const match = /^(\d+)\.\s+(.*)$/.exec(line);
-                          if (match) {
+                          const dotIdx = line.indexOf(". ");
+                          const prefix = dotIdx > 0 ? line.slice(0, dotIdx) : "";
+                          const isNumbered = dotIdx > 0 && /^\d+$/.test(prefix);
+                          if (isNumbered) {
                             return (
                               <div key={li} className="flex items-start gap-2.5 font-body text-[12.5px] leading-relaxed text-text-primary/90">
                                 <span className="mt-0.5 inline-flex h-4.5 min-w-[18px] items-center justify-center rounded bg-surface-elevated px-1 font-mono text-[10px] font-medium text-text-secondary shrink-0">
-                                  {match[1]}
+                                  {prefix}
                                 </span>
                                 <p className="flex-1 min-w-0 break-words">
-                                  {renderInlineCode(match[2])}
+                                  {renderInlineCode(line.slice(dotIdx + 2))}
                                 </p>
                               </div>
                             );

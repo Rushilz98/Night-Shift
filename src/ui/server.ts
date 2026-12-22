@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { ResearchBrain } from "../engine/brain.js";
 import { DecisionStore } from "../engine/decision-store.js";
+import { LocalRagIndex } from "../knowledge/rag.js";
 import { ResearchObjectiveSchema } from "../schemas/index.js";
 import { SwarmCheckpointStore } from "../swarm/checkpoint.js";
 import { DynamicSwarmOrchestrator } from "../swarm/orchestrator.js";
@@ -88,7 +89,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
   });
@@ -281,20 +282,59 @@ function buildRunSnapshot(run: ActiveRun) {
   };
 }
 
-function formatAttachmentsContext(attachments: unknown): string {
+function getRagKnowledgeDir(rawFolder: string): string {
+  const check = validateFolder(rawFolder);
+  if (check.ok && "exists" in check && check.exists && check.isDirectory) {
+    return path.join(check.path, ".hypo", "rag", "knowledge");
+  }
+  return path.join(tmpdir(), "hypo-rag", "knowledge");
+}
+
+function formatAttachmentsContext(
+  attachments: unknown,
+  query = "",
+  rawFolder = "",
+): string {
   if (!Array.isArray(attachments) || attachments.length === 0) return "";
   const blocks: string[] = ["## Attached Files"];
+  const docIdsForRag: string[] = [];
+
   for (const item of attachments.slice(0, 8)) {
     if (!item || typeof item !== "object") continue;
     const a = item as Record<string, unknown>;
     const name = typeof a.name === "string" ? a.name.trim() : "file";
     const savedPath = typeof a.savedPath === "string" ? a.savedPath.trim() : "";
     const text = typeof a.extractedText === "string" ? a.extractedText.trim() : "";
-    blocks.push(`### ${name}${savedPath ? ` (saved at ${savedPath})` : ""}`);
-    if (text) {
-      blocks.push(text.slice(0, 12000));
+    // Use inline text only for small files (<2500 chars); retrieve via RAG for larger files so context stays lean
+    if (text && text.length <= 2500) {
+      blocks.push(`### ${name}${savedPath ? ` (saved at ${savedPath})` : ""}\n\n${text}`);
+    } else if (savedPath) {
+      docIdsForRag.push(`upload:${savedPath}`);
+      blocks.push(
+        `### ${name} (saved at ${savedPath} — large file indexed in local RAG; only top relevant excerpts shown below)`,
+      );
+    } else if (text) {
+      blocks.push(`### ${name}\n\n${text.slice(0, 2500)}\n... (truncated)`);
     }
   }
+
+  if (docIdsForRag.length > 0 && query.trim()) {
+    try {
+      const rag = new LocalRagIndex(getRagKnowledgeDir(rawFolder));
+      try {
+        const hits = rag.search(query, { topK: 5, docIds: docIdsForRag });
+        const ragContext = LocalRagIndex.formatContext(hits, { maxChars: 4000 });
+        if (ragContext) {
+          blocks.push(`### Relevant Excerpts (RAG)\n\n${ragContext}`);
+        }
+      } finally {
+        rag.close();
+      }
+    } catch {
+      // Non-fatal: full files remain on disk at savedPath
+    }
+  }
+
   return blocks.length > 1 ? blocks.join("\n\n") : "";
 }
 
@@ -637,11 +677,15 @@ function startRun(params: {
 
   const streamingTirionExecutor: CommandExecutor = (command, args, options) => {
     const bin = command === "tirion" ? resolveTirionExe() : command;
-    const agentId = findTargetAgentKey(args, options.cwd);
+    const effectiveArgs =
+      command === "tirion" && !args.some((a) => a.startsWith("--allow-network"))
+        ? ["--allow-network", ...args]
+        : args;
+    const agentId = findTargetAgentKey(effectiveArgs, options.cwd);
     let seq = 0;
 
     return new Promise((resolve) => {
-      const child = spawn(bin, args, {
+      const child = spawn(bin, effectiveArgs, {
         cwd: options.cwd,
         stdio: ["ignore", "pipe", "pipe"],
         shell: false,
@@ -1097,12 +1141,31 @@ function startRun(params: {
   return run;
 }
 
+function unwrapFencedJsonReply(raw: string): string {
+  let cleanReply = raw.trim();
+  if (cleanReply.startsWith("```") && cleanReply.endsWith("```")) {
+    const firstNl = cleanReply.indexOf("\n");
+    const inner = firstNl !== -1 ? cleanReply.slice(firstNl + 1, -3).trim() : "";
+    if (inner) {
+      try {
+        const obj = JSON.parse(inner) as Record<string, unknown>;
+        if (typeof obj.response === "string") cleanReply = obj.response;
+        else if (typeof obj.reply === "string") cleanReply = obj.reply;
+        else if (typeof obj.answer === "string") cleanReply = obj.answer;
+      } catch {
+        // Keep original text
+      }
+    }
+  }
+  return cleanReply;
+}
+
 function handleRunEventsSse(res: ServerResponse, run: ActiveRun) {
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",
     Connection: "keep-alive",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
   });
 
   let lastPayload = "";
@@ -1142,7 +1205,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
       "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     });
@@ -1243,14 +1306,38 @@ const server = createServer(async (req, res) => {
       const buf = Buffer.from(contentBase64, "base64");
       writeFileSync(savedPath, buf);
 
+      let fullText = "";
       let extractedText = "";
       let extractor = "utf8";
       if (safeName.toLowerCase().endsWith(".pdf")) {
         const pdfRes = await extractLocalPdfText(savedPath);
-        extractedText = pdfRes.text;
+        fullText = pdfRes.text;
+        extractedText = fullText.slice(0, 20000);
         extractor = pdfRes.extractor;
       } else {
-        extractedText = buf.toString("utf8").slice(0, 20000);
+        fullText = buf.toString("utf8");
+        extractedText = fullText.slice(0, 20000);
+      }
+
+      // Automatically chunk & index the FULL file into local SQLite RAG (zero API keys)
+      let ragChunks = 0;
+      if (fullText.trim()) {
+        try {
+          const rag = new LocalRagIndex(getRagKnowledgeDir(rawFolder));
+          try {
+            const indexed = rag.indexDocument({
+              docId: `upload:${savedPath}`,
+              source: safeName,
+              kind: safeName.toLowerCase().endsWith(".pdf") ? "pdf" : "code",
+              text: fullText,
+            });
+            ragChunks = indexed.chunks;
+          } finally {
+            rag.close();
+          }
+        } catch {
+          // Non-fatal: upload still succeeded
+        }
       }
 
       sendJson(res, 200, {
@@ -1260,7 +1347,39 @@ const server = createServer(async (req, res) => {
         bytes: buf.byteLength,
         extractedText,
         extractor,
+        ragChunks,
       });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/rag/stats") {
+      const rawFolder = url.searchParams.get("targetFolder") || "";
+      const rag = new LocalRagIndex(getRagKnowledgeDir(rawFolder));
+      try {
+        sendJson(res, 200, { ok: true, stats: rag.stats(), documents: rag.listDocuments() });
+      } finally {
+        rag.close();
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/rag/search") {
+      const body = await readJsonBody(req);
+      const rawFolder = typeof body.targetFolder === "string" ? body.targetFolder : "";
+      const query = typeof body.query === "string" ? body.query.trim() : "";
+      const topK = typeof body.topK === "number" ? body.topK : 5;
+      if (!query) {
+        sendJson(res, 400, { ok: false, error: "query is required." });
+        return;
+      }
+      const rag = new LocalRagIndex(getRagKnowledgeDir(rawFolder));
+      try {
+        const hits = rag.search(query, { topK });
+        const context = LocalRagIndex.formatContext(hits, { maxChars: 4000 });
+        sendJson(res, 200, { ok: true, count: hits.length, hits, context, stats: rag.stats() });
+      } finally {
+        rag.close();
+      }
       return;
     }
 
@@ -1270,7 +1389,7 @@ const server = createServer(async (req, res) => {
       const rawFolder = typeof body.targetFolder === "string" ? body.targetFolder : "";
       const planner: "codex" | "claude" = body.planner === "claude" ? "claude" : "codex";
       const historyContext = formatChatHistory(body.history);
-      const attachmentsContext = formatAttachmentsContext(body.attachments);
+      const attachmentsContext = formatAttachmentsContext(body.attachments, message, rawFolder);
       const resumableRunId = typeof body.resumableRunId === "string" ? body.resumableRunId.trim() : "";
       const resumableRunSummary =
         typeof body.resumableRunSummary === "string" ? body.resumableRunSummary.trim() : "";
@@ -1315,7 +1434,7 @@ const server = createServer(async (req, res) => {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
           Connection: "keep-alive",
-          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
         });
         const emit = (event: string, data: unknown) => {
           res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -1370,18 +1489,7 @@ const server = createServer(async (req, res) => {
             res.end();
             return;
           }
-          let cleanReply = reply.text.trim();
-          const fencedJson = /^```(?:json)?\s*([\s\S]*?)```$/i.exec(cleanReply);
-          if (fencedJson?.[1]) {
-            try {
-              const obj = JSON.parse(fencedJson[1].trim()) as Record<string, unknown>;
-              if (typeof obj.response === "string") cleanReply = obj.response;
-              else if (typeof obj.reply === "string") cleanReply = obj.reply;
-              else if (typeof obj.answer === "string") cleanReply = obj.answer;
-            } catch {
-              // Keep original text
-            }
-          }
+          const cleanReply = unwrapFencedJsonReply(reply.text);
           if (activeRunId && /^\[\[STOP_SWARM\]\]\s*$/i.test(cleanReply.trim())) {
             const running = activeRuns.get(activeRunId);
             if (running) {
@@ -1593,7 +1701,7 @@ const server = createServer(async (req, res) => {
       const objectiveText = typeof body.objective === "string" ? body.objective.trim() : "";
       const historyContext = [
         formatChatHistory(body.history),
-        formatAttachmentsContext(body.attachments),
+        formatAttachmentsContext(body.attachments, objectiveText, rawFolder),
       ]
         .filter(Boolean)
         .join("\n\n");

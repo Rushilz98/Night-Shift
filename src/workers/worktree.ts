@@ -11,10 +11,9 @@ export interface ManagedWorktree {
 }
 
 function sanitizeId(raw: string): string {
-  const cleaned = raw
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9-_]+/g, "-")
-    .replaceAll(/^-+|-+$/g, "");
+  let cleaned = raw.toLowerCase().replaceAll(/[^a-z0-9-_]+/g, "-");
+  while (cleaned.startsWith("-")) cleaned = cleaned.slice(1);
+  while (cleaned.endsWith("-")) cleaned = cleaned.slice(0, -1);
   if (!cleaned) {
     throw new Error(`Invalid worktree id: "${raw}"`);
   }
