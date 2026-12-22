@@ -1,5 +1,5 @@
 export * from "./schemas/index.js";
-export { WorktreeManager, type ManagedWorktree } from "./worktree.js";
+export { WorktreeManager, resolveGitBin, type ManagedWorktree } from "./worktree.js";
 export {
   TirionWorker,
   buildOmegaSubagentArgs,

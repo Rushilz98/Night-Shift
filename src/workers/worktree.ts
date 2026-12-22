@@ -10,6 +10,21 @@ export interface ManagedWorktree {
   repoRoot: string;
 }
 
+export function resolveGitBin(): string {
+  const candidates =
+    process.platform === "win32"
+      ? [
+          "C:\\Program Files\\Git\\cmd\\git.exe",
+          "C:\\Program Files\\Git\\bin\\git.exe",
+          "C:\\Program Files (x86)\\Git\\cmd\\git.exe",
+        ]
+      : ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return process.platform === "win32" ? "git.exe" : "/usr/bin/git";
+}
+
 function sanitizeId(raw: string): string {
   let cleaned = raw.toLowerCase().replaceAll(/[^a-z0-9-_]+/g, "-");
   while (cleaned.startsWith("-")) cleaned = cleaned.slice(1);
@@ -34,7 +49,7 @@ export class WorktreeManager {
   }
 
   private git(args: string[], cwd = this.repoRoot): string {
-    return execFileSync("git", args, {
+    return execFileSync(resolveGitBin(), args, {
       cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

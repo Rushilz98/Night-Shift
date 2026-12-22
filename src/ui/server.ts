@@ -1516,9 +1516,18 @@ const server = createServer(async (req, res) => {
             res.end();
             return;
           }
-          const searchMatch = /^\[\[WEB_SEARCH\s*:\s*([\s\S]+?)\]\]\s*$/i.exec(cleanReply.trim());
-          if (searchMatch?.[1]) {
-            const searchQuery = searchMatch[1].trim();
+          const trimmedForSearch = cleanReply.trim();
+          let searchQuery = "";
+          if (
+            trimmedForSearch.toUpperCase().startsWith("[[WEB_SEARCH") &&
+            trimmedForSearch.endsWith("]]")
+          ) {
+            const colonIdx = trimmedForSearch.indexOf(":");
+            if (colonIdx !== -1 && colonIdx < 16) {
+              searchQuery = trimmedForSearch.slice(colonIdx + 1, -2).trim();
+            }
+          }
+          if (searchQuery) {
             emit("status", {
               title: `Searching web…`,
               line: `Searching for "${searchQuery}"`,
@@ -1584,18 +1593,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       // Unwrap any stray ```json {"response":"..."} ``` wrapper so direct replies are always clean text
-      let cleanReply = reply.text.trim();
-      const fencedJson = /^```(?:json)?\s*([\s\S]*?)```$/i.exec(cleanReply);
-      if (fencedJson?.[1]) {
-        try {
-          const obj = JSON.parse(fencedJson[1].trim()) as Record<string, unknown>;
-          if (typeof obj.response === "string") cleanReply = obj.response;
-          else if (typeof obj.reply === "string") cleanReply = obj.reply;
-          else if (typeof obj.answer === "string") cleanReply = obj.answer;
-        } catch {
-          // Keep original text
-        }
-      }
+      const cleanReply = unwrapFencedJsonReply(reply.text);
       if (resumableRunId && /^\[\[RESUME_SWARM\]\]\s*$/i.test(cleanReply.trim())) {
         sendJson(res, 200, { ok: true, action: "resume_swarm", runId: resumableRunId });
         return;

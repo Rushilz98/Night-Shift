@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { resolveGitBin } from "./worktree.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -50,16 +51,16 @@ function matchesProtectedPattern(filePath: string, pattern: string): boolean {
 
 function listChangedAndUntrackedFiles(workspaceDir: string, baseRef?: string): string[] {
   const tracked = baseRef
-    ? execFileSync("git", ["diff", "--name-only", baseRef], {
+    ? execFileSync(resolveGitBin(), ["diff", "--name-only", baseRef], {
         cwd: workspaceDir,
         encoding: "utf8",
       })
-    : execFileSync("git", ["diff", "--name-only"], {
+    : execFileSync(resolveGitBin(), ["diff", "--name-only"], {
         cwd: workspaceDir,
         encoding: "utf8",
       });
 
-  const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], {
+  const untracked = execFileSync(resolveGitBin(), ["ls-files", "--others", "--exclude-standard"], {
     cwd: workspaceDir,
     encoding: "utf8",
   });
@@ -76,7 +77,7 @@ function listChangedAndUntrackedFiles(workspaceDir: string, baseRef?: string): s
 
 function countInsertions(workspaceDir: string, changedFiles: string[], baseRef?: string): number {
   const numstatArgs = baseRef ? ["diff", "--numstat", baseRef] : ["diff", "--numstat"];
-  const output = execFileSync("git", numstatArgs, {
+  const output = execFileSync(resolveGitBin(), numstatArgs, {
     cwd: workspaceDir,
     encoding: "utf8",
   });

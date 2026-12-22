@@ -58,16 +58,37 @@ function decodeEntities(raw: string): string {
     .trim();
 }
 
+const BLOCK_TAGS = new Set(["p", "div", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section", "article"]);
+
+function stripTagsLinear(input: string): string {
+  let out = "";
+  let i = 0;
+  while (i < input.length) {
+    const lt = input.indexOf("<", i);
+    if (lt === -1) {
+      out += input.slice(i);
+      break;
+    }
+    out += input.slice(i, lt);
+    const gt = input.indexOf(">", lt + 1);
+    if (gt === -1) break;
+    let rawTag = input.slice(lt + 1, gt).trim().toLowerCase();
+    if (rawTag.startsWith("/")) rawTag = rawTag.slice(1).trim();
+    const spaceIdx = rawTag.search(/\s/);
+    const tagName = spaceIdx === -1 ? rawTag : rawTag.slice(0, spaceIdx);
+    out += BLOCK_TAGS.has(tagName) ? "\n" : " ";
+    i = gt + 1;
+  }
+  return out;
+}
+
 function stripHtml(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
-      .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(/<\/?(?:p|div|br|li|h[1-6]|tr|section|article)(?:\s[^>]*)?>/gi, "\n")
-      .replace(/<[^>]+>/g, " "),
-  )
+  const withoutNoise = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ");
+  return decodeEntities(stripTagsLinear(withoutNoise))
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

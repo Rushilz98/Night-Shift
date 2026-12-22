@@ -7,6 +7,7 @@ import type { ResearchObjective } from "../schemas/index.js";
 import {
   evaluatePatchPolicy,
   runOmegaPatchGate,
+  resolveGitBin,
   type ManagedWorktree,
   type TirionWorker,
   type WorktreeManager,
@@ -478,7 +479,7 @@ export class SwarmDagExecutor {
           artifacts.push(`branch:${worktree.branch}`);
           try {
             const parts: string[] = [];
-            const rawDiff = execFileSync("git", ["diff", "--", ...changedFiles], {
+            const rawDiff = execFileSync(resolveGitBin(), ["diff", "--", ...changedFiles], {
               cwd: worktree.path,
               encoding: "utf8",
               timeout: 8000,
@@ -487,7 +488,7 @@ export class SwarmDagExecutor {
             if (rawDiff) parts.push(rawDiff);
 
             // Include untracked non-ignored files (e.g. new scripts like experiments/sweep_lambda.py)
-            const untrackedRaw = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], {
+            const untrackedRaw = execFileSync(resolveGitBin(), ["ls-files", "--others", "--exclude-standard"], {
               cwd: worktree.path,
               encoding: "utf8",
               timeout: 5000,
