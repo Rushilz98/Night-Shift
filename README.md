@@ -14,7 +14,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square)](package.json)
 [![Memory](https://img.shields.io/badge/Memory-SQLite-0369A1?style=flat-square)](#research-memory)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Architecture](ARCHITECTURE (1).md) · [Morning Report](reports/morning-report.html)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Architecture](ARCHITECTURE(1).md) · [Morning Report](reports/morning-report.html)
 
 </div>
 
