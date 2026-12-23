@@ -26,6 +26,8 @@ HypnosAI turns that workload into a persistent research process. Point it at an 
 
 **The researcher owns the scientific direction. HypnosAI owns the experimental workflow.**
 
+<img width="931" height="683" alt="image" src="https://github.com/user-attachments/assets/4731e51a-05be-4fdb-b81d-024911a06dae" />
+
 ## How it works
 
 ```mermaid
