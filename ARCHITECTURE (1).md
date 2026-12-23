@@ -88,6 +88,9 @@ The system does not require a permanently instantiated agent for every scientifi
 | Optional architect | `omega-claude`, `plan` | Audit findings and constraints in; proposed contracts and validation strategy out |
 | Research tools | `hypo-research` MCP | Queries and documents in; retrieved literature and indexed context out |
 
+<img width="871" height="791" alt="image" src="https://github.com/user-attachments/assets/4644a39a-035f-45d0-943c-9b58ef8ee74b" />
+
+
 The documented Tirion worker model label is `gpt-6-luna`. A builder may implement an architecture, custom loss, distillation procedure or debugging fix depending on its assigned task. An auditor may inspect dataset leakage, implementation correctness or artifact consistency. These examples describe possible task assignments, not separately verified hard-coded agents.
 
 ## 5. Tirion: the execution plane
