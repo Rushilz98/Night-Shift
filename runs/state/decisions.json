@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "decisions": [
+    {
+      "id": "dec-swarm-hypo-mxz6kltw-c5",
+      "createdAt": "2026-12-22T22:59:43.554Z",
+      "reason": "missing_resource",
+      "title": "Restore or authorize regeneration of Phase 3 processed inputs",
+      "summary": "The required cached Parquet inputs are missing, preventing any Phase 3 evaluation. Please provide/restore the approved processed files or authorize rerunning the upstream preprocessing pipeline from its approved source data.",
+      "options": [
+        "Restore the approved `data/processed` Parquet cache.",
+        "Authorize regeneration through the upstream preprocessing pipeline, preserving approved split and feature contracts.",
+        "Stop Phase 3 if the source data/cache cannot be made available."
+      ],
+      "recommendation": "Restore the approved cache if available; otherwise authorize reproducible regeneration and invalidate any old prediction CSVs unless compatibility is demonstrated.",
+      "impactIfDeferred": "Phase 3 cannot produce or validate the required baseline results, reports, bootstrap outputs, or evaluation-gate evidence.",
+      "status": "approved",
+      "humanResponse": "Auto-approved by Night-Shift Auto mode. Selected option: Restore the approved cache if available; otherwise authorize reproducible regeneration and invalidate any old prediction CSVs unless compatibility is demonstrated.. Proceed immediately with execution — do NOT ask for this authorization again.",
+      "resolvedAt": "2026-12-22T22:59:43.562Z"
+    },
+    {
+      "id": "dec-swarm-hypo-mxz6kltw-c9",
+      "createdAt": "2026-12-23T01:16:10.963Z",
+      "reason": "ambiguous_objective",
+      "title": "Provide the authoritative Task B n=497 eligibility definition",
+      "summary": "The required Task B sample size is 497, but available project materials deterministically produce 510 eligible players and define no exclusions. Please provide the authoritative 497-player roster or deterministic predicate, including the provenance of the rule.",
+      "options": [
+        "Provide the 497 nfl_id roster with its authoritative source.",
+        "Provide a deterministic exclusion/eligibility predicate and its authoritative source.",
+        "Revise the protocol to accept the currently reproducible n=510 cohort."
+      ],
+      "recommendation": "Provide the authoritative roster or deterministic predicate; do not infer exclusions from available data.",
+      "impactIfDeferred": "Task B cannot be validly rebuilt or accepted, and Phase 3 remains incomplete.",
+      "status": "approved",
+      "humanResponse": "Auto-approved by Night-Shift Auto mode. Selected option: Provide the authoritative roster or deterministic predicate; do not infer exclusions from available data.. Proceed immediately with execution — do NOT ask for this authorization again.",
+      "resolvedAt": "2026-12-23T01:16:10.974Z"
+    },
+    {
+      "id": "dec-swarm-hypo-mxz6kltw-c10",
+      "createdAt": "2026-12-23T01:18:31.649Z",
+      "reason": "missing_resource",
+      "title": "Provide the actual authoritative Task B cohort source",
+      "summary": "The prior authorization to use an authoritative roster or predicate is already approved, but the roster/predicate itself is not present in the workspace. Please provide the source file, repository location, or deterministic rule that identifies all 497 eligible players and the 13 exclusions.",
+      "options": [
+        "Attach or place the authoritative roster in the shared workspace.",
+        "Provide a deterministic eligibility predicate with required source columns and versioned input location.",
+        "Declare that Task B's cohort requirement is being changed, with a replacement acceptance contract."
+      ],
+      "recommendation": "Provide the authoritative roster or deterministic predicate without changing the cohort contract.",
+      "impactIfDeferred": "Task B and Phase 3 acceptance cannot proceed; additional autonomous cycles would repeat the same blocked search.",
+      "status": "approved",
+      "humanResponse": "Auto-approved by Night-Shift Auto mode. Selected option: Provide the authoritative roster or deterministic predicate without changing the cohort contract.. Proceed immediately with execution — do NOT ask for this authorization again.",
+      "resolvedAt": "2026-12-23T01:18:31.656Z"
+    },
+    {
+      "id": "dec-human-taskb-510",
+      "createdAt": "2026-12-23T01:26:10.243Z",
+      "reason": "ambiguous_objective",
+      "title": "Approve authoritative Task B cohort n=510 and accept Phase 3",
+      "summary": "Accept all 510 players (102 per fold x 5 player-disjoint GroupKFold folds) for Task B and supersede the earlier n=497 typo. Proceed directly to Phase 4 CUDA + Optuna.",
+      "options": [
+        "Accept Task B n=510 (102/fold x 5 folds) and start Phase 4 CUDA",
+        "Keep blocking on n=497"
+      ],
+      "recommendation": "Accept Task B n=510 (102/fold x 5 folds) and start Phase 4 CUDA",
+      "status": "approved",
+      "humanResponse": "Approved by user: authoritative Task B cohort is ALL n=510 players (102 per fold x 5 folds). Phase 3 (15 Task A + 120 Task B rows, 0 failures) is ACCEPTED — proceed immediately to Phase 4 RTX 3050 CUDA (MLP, FT-Transformer, 1D-CNN+BiGRU, Optuna with PYTHONPATH=.python-deps), Phase 5 discovery, and Phase 6 charts/report.",
+      "resolvedAt": "2026-12-23T01:26:10.243Z"
+    }
+  ]
+}
