@@ -449,6 +449,7 @@ export class SwarmDagExecutor {
           prompt,
           cwd,
           mode: agent.mode,
+          agentId: `${cycle.cycle}:${agent.id}`,
           timeoutSeconds: agent.timeoutSeconds,
           outputSchema: SWARM_AGENT_OUTPUT_JSON_SCHEMA,
           ephemeral: false,

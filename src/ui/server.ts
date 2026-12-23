@@ -657,9 +657,14 @@ function startRun(params: {
       for (const a of latest.plan.agents) {
         if (cwd.toLowerCase().includes(a.id.toLowerCase())) return `${cyclePrefix}${a.id}`;
       }
-      // Match by role or objective snippet in the prompt
-      for (const a of latest.plan.agents) {
-        if (a.role && promptText.includes(a.role)) return `${cyclePrefix}${a.id}`;
+      // Only consider non-completed agents so downstream prompts citing upstream roles never steal a finished card
+      const activeAgents = latest.plan.agents.filter((a) => {
+        const st = latest.agentStatuses[a.id];
+        return st === "running" || !st || st === "pending";
+      });
+      const promptHeader = promptText.slice(0, 800);
+      for (const a of activeAgents) {
+        if (a.role && promptHeader.includes(a.role)) return `${cyclePrefix}${a.id}`;
       }
       // Fallback to first currently-running tirion-gpt agent
       const running = latest.plan.agents.find(
@@ -687,7 +692,7 @@ function startRun(params: {
       command === "tirion" && !args.some((a) => a.startsWith("--allow-network"))
         ? ["--allow-network", ...args]
         : args;
-    const agentId = findTargetAgentKey(effectiveArgs, options.cwd);
+    const agentId = options.agentId || findTargetAgentKey(effectiveArgs, options.cwd);
     let seq = 0;
 
     return new Promise((resolve) => {

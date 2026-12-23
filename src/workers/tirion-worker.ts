@@ -24,6 +24,8 @@ export interface TirionExecutionRequest {
   outputSchema?: Record<string, unknown>;
   ephemeral?: boolean;
   extraInstructions?: string;
+  /** Optional caller-supplied identifier (e.g. `<cycle>:<agentId>`) for routing live streams cleanly. */
+  agentId?: string;
   resultFile?: string;
   outputLastMessageFile?: string;
 }
@@ -37,7 +39,7 @@ export interface CommandRunOutput {
 export type CommandExecutor = (
   command: string,
   args: string[],
-  options: { cwd: string; timeoutMs: number },
+  options: { cwd: string; timeoutMs: number; agentId?: string },
 ) => Promise<CommandRunOutput>;
 
 export interface TirionExecutionResult<T = unknown> {
@@ -416,6 +418,7 @@ export class TirionWorker {
       const output = await this.executor(runCommand, runArgs, {
         cwd: request.cwd,
         timeoutMs: this.useOmegaSubagent ? timeoutMs + 10_000 : timeoutMs,
+        agentId: request.agentId,
       });
       const durationMs = Date.now() - start;
       let omegaSubagentSessionId: string | undefined;

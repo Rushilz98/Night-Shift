@@ -65,7 +65,13 @@ export default function HomePage() {
     agentId: string;
     waveIndex?: number;
   } | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 176)}px`;
+  }, [objective]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<number[]>([]);
   const sourcesRef = useRef<EventSource[]>([]);
@@ -1344,55 +1350,65 @@ export default function HomePage() {
       )}
       <form
         onSubmit={handleSubmit}
-        className="w-full bg-surface-secondary border border-border-subtle rounded-full px-space-3 py-2 flex items-center gap-space-2 focus-within:border-primary transition-colors duration-state-change"
+        className="w-full bg-surface-secondary border border-border-subtle rounded-2xl px-space-3 pt-2.5 pb-2 flex flex-col gap-2 focus-within:border-primary transition-colors duration-state-change"
       >
-        <AttachMenuButton
-          direction={turns.length === 0 ? "down" : "up"}
-          busy={uploadingFiles}
-          onFilesSelected={(files) => void handleFilesSelected(files)}
-          onPickFolder={() => setFolderPickerOpen(true)}
-        />
-        <input
+        <textarea
           ref={inputRef}
-          type="text"
+          rows={1}
           value={objective}
           onChange={(e) => setObjective(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
           placeholder={
             targetFolder
               ? "How can Omega help you today?"
               : "Pick a repo folder above, then enter your objective…"
           }
-          className="flex-1 bg-transparent border-0 text-body-md font-body text-text-primary placeholder:text-text-secondary focus:ring-0 focus:outline-none px-space-1"
+          className="w-full resize-none bg-transparent border-0 text-body-md font-body text-text-primary placeholder:text-text-secondary focus:ring-0 focus:outline-none px-space-1 leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap break-words"
         />
-        <ApprovalModePill
-          value={approvalMode}
-          onChange={setApprovalMode}
-          direction={turns.length === 0 ? "down" : "up"}
-        />
-        {(activeLiveRunId || isChatStreaming) && !objective.trim() ? (
-          <button
-            type="button"
-            onClick={() => {
-              if (isChatStreaming && chatAbortRef.current) {
-                chatAbortRef.current.abort();
-              } else {
-                void handleStopRun(activeLiveRunId);
-              }
-            }}
-            title={isChatStreaming ? "Stop streaming reply" : "Stop active run"}
-            className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center hover:opacity-90 transition-opacity duration-state-change shrink-0"
-          >
-            <Square className="w-3.5 h-3.5 fill-current" />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            title="Launch research run"
-            className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center hover:opacity-90 transition-opacity duration-state-change shrink-0"
-          >
-            <ArrowUp className="w-4 h-4" />
-          </button>
-        )}
+        <div className="flex items-center justify-between gap-space-2">
+          <AttachMenuButton
+            direction={turns.length === 0 ? "down" : "up"}
+            busy={uploadingFiles}
+            onFilesSelected={(files) => void handleFilesSelected(files)}
+            onPickFolder={() => setFolderPickerOpen(true)}
+          />
+          <div className="flex items-center gap-space-2">
+            <ApprovalModePill
+              value={approvalMode}
+              onChange={setApprovalMode}
+              direction={turns.length === 0 ? "down" : "up"}
+            />
+            {(activeLiveRunId || isChatStreaming) && !objective.trim() ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isChatStreaming && chatAbortRef.current) {
+                    chatAbortRef.current.abort();
+                  } else {
+                    void handleStopRun(activeLiveRunId);
+                  }
+                }}
+                title={isChatStreaming ? "Stop streaming reply" : "Stop active run"}
+                className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center hover:opacity-90 transition-opacity duration-state-change shrink-0"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                title="Launch research run"
+                className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center hover:opacity-90 transition-opacity duration-state-change shrink-0"
+              >
+                <ArrowUp className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
       </form>
     </div>
   );

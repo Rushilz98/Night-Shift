@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   Area,
   AreaChart,
@@ -96,7 +97,7 @@ const tooltipStyle = {
   color: "#f5f5f5",
 };
 
-export function ChatChart({ spec }: { spec: ChartSpec }) {
+function ChatChartInner({ spec }: { spec: ChartSpec }) {
   const { data, type = "bar", title, unit = "" } = spec;
   const fmt = (v: unknown) => `${v}${unit}`;
 
@@ -120,6 +121,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 paddingAngle={2}
                 stroke="#111111"
                 strokeWidth={1.5}
+                isAnimationActive={false}
               >
                 {data.map((_d, i) => (
                   <Cell key={i} fill={MONO_PALETTE[i % MONO_PALETTE.length]} />
@@ -144,6 +146,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 strokeWidth={2}
                 dot={{ r: 4, fill: "#f5f5f5" }}
                 activeDot={{ r: 6 }}
+                isAnimationActive={false}
               />
             </LineChart>
           ) : type === "area" ? (
@@ -158,6 +161,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 stroke="#f5f5f5"
                 fill="rgba(245,245,245,0.16)"
                 strokeWidth={2}
+                isAnimationActive={false}
               />
             </AreaChart>
           ) : type === "radar" ? (
@@ -169,6 +173,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 stroke="#f5f5f5"
                 fill="rgba(245,245,245,0.22)"
                 strokeWidth={2}
+                isAnimationActive={false}
               />
               <Tooltip contentStyle={tooltipStyle} formatter={(v) => [fmt(v), "Value"]} />
             </RadarChart>
@@ -178,7 +183,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
               <XAxis dataKey="label" name="Label" stroke="#737373" tick={{ fontSize: 11, fill: "#a3a3a3" }} />
               <YAxis dataKey="value" name="Value" stroke="#737373" tick={{ fontSize: 11, fill: "#a3a3a3" }} width={46} />
               <Tooltip contentStyle={tooltipStyle} cursor={{ strokeDasharray: "3 3" }} />
-              <Scatter data={data} fill="#f5f5f5" />
+              <Scatter data={data} fill="#f5f5f5" isAnimationActive={false} />
             </ScatterChart>
           ) : (
             <BarChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
@@ -190,7 +195,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
                 cursor={{ fill: "rgba(255,255,255,0.04)" }}
                 formatter={(v) => [fmt(v), "Value"]}
               />
-              <Bar dataKey="value" fill="#f5f5f5" radius={[5, 5, 0, 0]} maxBarSize={56} />
+              <Bar dataKey="value" fill="#f5f5f5" radius={[5, 5, 0, 0]} maxBarSize={56} isAnimationActive={false} />
             </BarChart>
           )}
         </ResponsiveContainer>
@@ -198,3 +203,8 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     </div>
   );
 }
+
+export const ChatChart = memo(
+  ChatChartInner,
+  (prev, next) => JSON.stringify(prev.spec) === JSON.stringify(next.spec),
+);
