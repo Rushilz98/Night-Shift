@@ -1,6 +1,6 @@
 <div align="center">
 
-# Project-Hypo
+# HypnosAI
 
 ### Give it a research question. Wake up to evidence.
 
@@ -22,9 +22,9 @@
 
 Research is not a single coding task. Every hypothesis can lead to dozens of architectural variants, loss formulations, training configurations, failed runs and follow-up questions. Researchers spend hours implementing, debugging, comparing and documenting these experiments instead of deciding what scientific question matters next.
 
-Project-Hypo turns that workload into a persistent research process. Point it at an existing research repository, describe the objective and choose an approval policy. It coordinates specialist workers, investigates evidence, modifies code, executes experiments using the target environment, and uses the resulting evidence to decide what to try next.
+HypnosAI turns that workload into a persistent research process. Point it at an existing research repository, describe the objective and choose an approval policy. It coordinates specialist workers, investigates evidence, modifies code, executes experiments using the target environment, and uses the resulting evidence to decide what to try next.
 
-**The researcher owns the scientific direction. Hypo owns the experimental workflow.**
+**The researcher owns the scientific direction. HypnosAI owns the experimental workflow.**
 
 ## How it works
 
@@ -54,7 +54,7 @@ flowchart TD
 
 Unlike a fixed pipeline, each cycle can assemble a different team based on previous findings, unresolved blockers and the current objective.
 
-## What makes Hypo different
+## What makes HypnosAI different
 
 | Capability | Research value |
 |---|---|
@@ -68,7 +68,7 @@ Unlike a fixed pipeline, each cycle can assemble a different team based on previ
 
 ## Built with Omega and Tirion
 
-**Omega** (`@future-agi/omega-core`) is the orchestration foundation. Project-Hypo uses it for planning and reflection through its dynamic swarm layer, with portable agent/workflow specifications and persistent state. The planner selects specialist tasks, dependencies and follow-up actions rather than merely executing a hard-coded chain.
+**Omega** (`@future-agi/omega-core`) is the orchestration foundation. HypnosAI uses it for planning and reflection through its dynamic swarm layer, with portable agent/workflow specifications and persistent state. The planner selects specialist tasks, dependencies and follow-up actions rather than merely executing a hard-coded chain.
 
 **Tirion** is a runtime participant, not just a development assistant. Headless `build` workers modify the target repository, execute training and evaluation commands and repair failures. `ask` and `plan` workers provide read-only investigation and review. The integration follows the external coding-worker pattern described in the project's [MCP guide](docs/TIRION_MCP.md).
 
