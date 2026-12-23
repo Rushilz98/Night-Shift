@@ -1,3 +1,5 @@
+# Copy to `tirion-settings.toml` and replace `<ABSOLUTE_PATH_TO_PROJECT_HYPO>` with your local checkout path.
+
 [mcp]
 
 [mcp.servers]
@@ -11,7 +13,7 @@ args = [
 ]
 request_timeout_ms = 300000
 required = false
-cwd = 'C:\Users\rushi\Documents\Night-sfit\Project-Hypo'
+cwd = '<ABSOLUTE_PATH_TO_PROJECT_HYPO>'
 
 [mcp.servers.project-hypo.permissions]
 default = "ask"
@@ -25,7 +27,7 @@ args = [
     "src/mcp/research-tools.ts",
 ]
 required = false
-cwd = 'C:\Users\rushi\Documents\Night-sfit\Project-Hypo'
+cwd = '<ABSOLUTE_PATH_TO_PROJECT_HYPO>'
 
 [mcp.servers.hypo-research.permissions]
 default = "allow"

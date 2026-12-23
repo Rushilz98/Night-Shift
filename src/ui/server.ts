@@ -11,7 +11,6 @@ import { ResearchObjectiveSchema } from "../schemas/index.js";
 import { SwarmCheckpointStore } from "../swarm/checkpoint.js";
 import { DynamicSwarmOrchestrator } from "../swarm/orchestrator.js";
 import { TirionWorker, type CommandExecutor } from "../workers/tirion-worker.js";
-import { WorktreeManager } from "../workers/worktree.js";
 import { createStreamingClaudeTransport, type StreamUiEvent } from "./claude-stream.js";
 import { createStreamingOmegaTransport } from "./omega-stream.js";
 import { generateMorningReports } from "../reporting/cli.js";
@@ -645,7 +644,14 @@ function startRun(params: {
     const latest = checkpoint?.cycles?.[checkpoint.cycles.length - 1];
     const cyclePrefix = latest ? `${latest.cycle}:` : "1:";
     const promptArgIdx = args.indexOf("--prompt");
-    const promptText = promptArgIdx >= 0 ? args[promptArgIdx + 1] ?? "" : args.join(" ");
+    let promptText = promptArgIdx >= 0 ? args[promptArgIdx + 1] ?? "" : args.join(" ");
+    if (promptText.startsWith("@") && existsSync(promptText.slice(1))) {
+      try {
+        promptText = readFileSync(promptText.slice(1), "utf8");
+      } catch {
+        // Keep literal fallback if unreadable
+      }
+    }
     if (latest) {
       // Match by worktree path containing agent id (check exact cycle worktree name too)
       for (const a of latest.plan.agents) {
@@ -1067,8 +1073,6 @@ function startRun(params: {
     executor: streamingTirionExecutor,
     passEnv: WINDOWS_PASS_ENV,
   });
-  const worktreeManager = new WorktreeManager(params.targetFolder);
-
   const createOrchestratorInstance = () =>
     new DynamicSwarmOrchestrator({
       rootDir: params.targetFolder,
@@ -1084,12 +1088,41 @@ function startRun(params: {
       },
       brain,
       worker,
-      worktreeManager,
+      allowSharedWorkspace: true,
       runId,
       echoLogs: false,
     });
 
+  const DECISION_FILLER = new Set([
+    "the",
+    "a",
+    "an",
+    "of",
+    "for",
+    "to",
+    "and",
+    "or",
+    "in",
+    "on",
+    "path",
+    "handling",
+    "option",
+    "decision",
+    "scientific",
+    "cpu",
+    "cuda",
+  ]);
+  const decisionSemanticKey = (title: string): string => {
+    const tokens = title
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length > 0 && !DECISION_FILLER.has(t));
+    return [...new Set(tokens)].sort((a, b) => a.localeCompare(b)).join(" ");
+  };
+
   let autoApproveCount = 0;
+  let lastDecisionKey = "";
+  let repeatedDecisionStreak = 0;
   const executeAndHandlePause = () => {
     // Always construct a fresh orchestrator instance per resume so SQLite handles are never reused after close()
     const orchestrator = createOrchestratorInstance();
@@ -1107,16 +1140,27 @@ function startRun(params: {
           const pending = store.listPending();
           if (pending.length > 0) {
             for (const d of pending) {
+              const normalizedKey = decisionSemanticKey(d.title);
+              if (normalizedKey && normalizedKey === lastDecisionKey) {
+                repeatedDecisionStreak += 1;
+              } else {
+                lastDecisionKey = normalizedKey;
+                repeatedDecisionStreak = 1;
+              }
+              const selected = d.recommendation || d.options[0] || "recommended option";
               store.resolve(
                 d.id,
                 "approved",
-                "Auto-approved by Night-Shift Auto mode. Proceed with your recommended option and complete with action=\"complete\" if required work and checks are already done — do NOT request this decision again.",
+                `Auto-approved by Night-Shift Auto mode. Selected option: ${selected}. Proceed immediately with execution — do NOT ask for this authorization again.`,
               );
               console.log(`[hypo-ui-api] ${runId} | auto-approved decision ${d.id}: ${d.title}`);
             }
             autoApproveCount += pending.length;
-            if (autoApproveCount >= 2) {
-              console.log(`[hypo-ui-api] ${runId} | stopping auto-approve loop after ${autoApproveCount} decisions (work complete)`);
+            // Break only on repeated identical decision loops (or extreme spam), never on normal 6-hour milestones
+            if (repeatedDecisionStreak >= 3 || autoApproveCount >= 100) {
+              console.log(
+                `[hypo-ui-api] ${runId} | stopping auto-approve loop (streak=${repeatedDecisionStreak}, total=${autoApproveCount})`,
+              );
               run.finalStatus = "completed";
               run.done = true;
               return;

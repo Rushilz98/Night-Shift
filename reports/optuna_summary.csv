@@ -1,0 +1,5 @@
+study,model,status,best_value,best_params,trials,completed_trials,failed_trials
+phase4_taskA_post_peak_speed_LightGBM_train2023_val2024_v1,LightGBM,completed,1.3131290827205142,"{'n_estimators': 162, 'learning_rate': 0.13125830316209655, 'max_depth': 7, 'num_leaves': 32}",3,3,0
+phase4_taskA_post_peak_speed_XGBoost_train2023_val2024_v1,XGBoost,completed,1.314633270661309,"{'n_estimators': 92, 'learning_rate': 0.10440040750544663, 'max_depth': 6}",6,3,3
+phase4_taskA_post_peak_speed_CatBoost_train2023_val2024_v1,CatBoost,completed,1.3100452117697887,"{'n_estimators': 162, 'learning_rate': 0.13125830316209655, 'max_depth': 7}",3,3,0
+phase4_taskA_post_peak_speed_ResidualMLP_cuda_train2023_val2024_v1,ResidualMLP_CUDA,completed,1.9708176911306596,"{'width': 128, 'depth': 1, 'lr': 0.0018276027831785732}",3,3,0

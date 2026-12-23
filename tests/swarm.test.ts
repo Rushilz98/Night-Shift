@@ -754,4 +754,143 @@ describe("Project-Hypo Phase 3.5 dynamic DAG agent swarm", () => {
     assert.equal(stopOutcome.completedAll, false);
     assert.equal(stopOutcome.agentsExecutedThisRun, 0);
   });
+
+  it("serializes build-mode writers in shared-workspace mode while running read-only agents in parallel", async () => {
+    const timeline: string[] = [];
+    let activeWriters = 0;
+    let maxActiveWriters = 0;
+    let readerRanDuringWriter = false;
+
+    const brain = new ResearchBrain({
+      backend: "claude-code",
+      model: "claude-sonnet-5",
+      transport: async () => {
+        timeline.push("reader:start");
+        if (activeWriters === 1) {
+          readerRanDuringWriter = true;
+        }
+        await new Promise((r) => setTimeout(r, 30));
+        timeline.push("reader:end");
+        return {
+          text: JSON.stringify({
+            summary: "read-only complete",
+            keyFindings: [],
+            evidenceStatus: "verified",
+            artifacts: [],
+            uncertainties: [],
+            recommendedNextSteps: [],
+            confidence: 1,
+          }),
+          inputTokens: 1,
+          outputTokens: 1,
+          exitCode: 0,
+          backend: "claude-code" as const,
+          rawStdout: "",
+          stderr: "",
+        };
+      },
+    });
+
+    const mockWorker = new TirionWorker({
+      executor: async (_cmd, args) => {
+        const promptArg = args[args.indexOf("-p") + 1] ?? "";
+        const label = promptArg.includes("Writer A") ? "writer-a" : "writer-b";
+        activeWriters += 1;
+        maxActiveWriters = Math.max(maxActiveWriters, activeWriters);
+        timeline.push(`${label}:start`);
+        await new Promise((r) => setTimeout(r, 60));
+        timeline.push(`${label}:end`);
+        activeWriters -= 1;
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            summary: `${label} done`,
+            keyFindings: [],
+            evidenceStatus: "verified",
+            artifacts: [],
+            uncertainties: [],
+            recommendedNextSteps: [],
+            confidence: 1,
+          }),
+          stderr: "",
+        };
+      },
+    });
+
+    const cycle: SwarmCycleRecord = {
+      cycle: 1,
+      plan: {
+        cycle: 1,
+        reasoningSummary: "test single-writer lock",
+        prosAndCons: { pros: [], cons: [], risks: [] },
+        agents: [
+          {
+            id: "writer-a",
+            role: "Writer A",
+            objective: "Write file A",
+            backend: "tirion-gpt",
+            mode: "build",
+            taskPrompt: "Writer A",
+            successCriteria: ["done"],
+            expectedOutputKind: "code_patch",
+            dependsOn: [],
+            inputArtifacts: [],
+            requiresWorktree: false,
+            timeoutSeconds: 60,
+            rationale: "first writer",
+          },
+          {
+            id: "writer-b",
+            role: "Writer B",
+            objective: "Write file B",
+            backend: "tirion-gpt",
+            mode: "build",
+            taskPrompt: "Writer B",
+            successCriteria: ["done"],
+            expectedOutputKind: "code_patch",
+            dependsOn: [],
+            inputArtifacts: [],
+            requiresWorktree: false,
+            timeoutSeconds: 60,
+            rationale: "second writer",
+          },
+          {
+            id: "reader",
+            role: "Reader",
+            objective: "Read-only analysis",
+            backend: "omega-claude",
+            mode: "ask",
+            taskPrompt: "Analyze",
+            successCriteria: ["done"],
+            expectedOutputKind: "research_note",
+            dependsOn: [],
+            inputArtifacts: [],
+            requiresWorktree: false,
+            timeoutSeconds: 60,
+            rationale: "parallel reader",
+          },
+        ],
+      },
+      agentStatuses: {},
+      agentResults: {},
+    };
+
+    const executor = new SwarmDagExecutor({
+      rootDir,
+      objective: makeObjective(),
+      limits: SwarmLimitsSchema.parse({ maxConcurrency: 3 }),
+      brain,
+      worker: mockWorker,
+      allowSharedWorkspace: true,
+      logger: new NightShiftLogger({ logPath: join(rootDir, "runs", "shared.log"), runId: "t-shared" }),
+    });
+
+    await executor.executeCycle(cycle);
+
+    assert.equal(cycle.agentStatuses["writer-a"], "succeeded");
+    assert.equal(cycle.agentStatuses["writer-b"], "succeeded");
+    assert.equal(cycle.agentStatuses.reader, "succeeded");
+    assert.equal(maxActiveWriters, 1, `expected at most 1 concurrent writer, got ${maxActiveWriters} (${timeline.join(", ")})`);
+    assert.equal(readerRanDuringWriter, true, `expected read-only agent to run alongside active writer (${timeline.join(", ")})`);
+  });
 });

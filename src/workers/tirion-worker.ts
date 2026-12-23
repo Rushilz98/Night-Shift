@@ -17,6 +17,7 @@ export interface TirionExecutionRequest {
   mode: TirionMode;
   providerProfile?: string;
   baseModel?: string;
+  reasoningEffort?: "off" | "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
   permissionMode?: TirionPermissionMode;
   timeoutSeconds?: number;
   allowNetwork?: string | boolean;
@@ -60,6 +61,8 @@ export interface TirionExecutionResult<T = unknown> {
 }
 
 const DEFAULT_BASE_MODEL = "gpt-6-luna";
+const DEFAULT_REASONING_EFFORT = "medium";
+const MAX_INLINE_TIRION_PROMPT_CHARS = 8000;
 
 /**
  * Classifies Tirion's documented CLI exit codes (see `tirion --help`).
@@ -89,7 +92,12 @@ export function classifyTirionExitCode(exitCode: number): {
  */
 export function buildTirionArgs(
   request: TirionExecutionRequest,
-  runtimeFiles: { schemaPath?: string; resultPath: string; lastMessagePath: string },
+  runtimeFiles: {
+    schemaPath?: string;
+    resultPath: string;
+    lastMessagePath: string;
+    promptPath?: string;
+  },
 ): string[] {
   const args: string[] = ["--cd", request.cwd];
 
@@ -101,6 +109,8 @@ export function buildTirionArgs(
   args.push(
     "--build-base-model",
     request.baseModel ?? DEFAULT_BASE_MODEL,
+    "--reasoning-effort",
+    request.reasoningEffort ?? DEFAULT_REASONING_EFFORT,
     "--mode",
     request.mode,
     "--format",
@@ -133,7 +143,7 @@ export function buildTirionArgs(
     args.push("--extra-instructions", request.extraInstructions.trim());
   }
 
-  args.push("--prompt", request.prompt);
+  args.push("--prompt", runtimeFiles.promptPath ? `@${runtimeFiles.promptPath}` : request.prompt);
   return args;
 }
 
@@ -360,12 +370,24 @@ export class TirionWorker {
     const schemaPath = request.outputSchema ? join(scratchDir, "output.schema.json") : undefined;
     const resultPath = request.resultFile ?? join(scratchDir, "result.json");
     const lastMessagePath = request.outputLastMessageFile ?? join(scratchDir, "last-message.txt");
+    const promptPath =
+      request.prompt.length > MAX_INLINE_TIRION_PROMPT_CHARS
+        ? join(scratchDir, "prompt.txt")
+        : undefined;
 
     if (schemaPath && request.outputSchema) {
       writeFileSync(schemaPath, JSON.stringify(request.outputSchema, null, 2), "utf8");
     }
+    if (promptPath) {
+      writeFileSync(promptPath, request.prompt, "utf8");
+    }
 
-    const tirionArgs = buildTirionArgs(request, { schemaPath, resultPath, lastMessagePath });
+    const tirionArgs = buildTirionArgs(request, {
+      schemaPath,
+      resultPath,
+      lastMessagePath,
+      promptPath,
+    });
     const start = Date.now();
     const timeoutMs = ((request.timeoutSeconds ?? 300) + 15) * 1000;
 

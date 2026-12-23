@@ -45,7 +45,17 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Keep night-shift run log & reports trackable for submission!
+# Local design prototypes, report snapshots & machine-specific config
+stich/
+tmp-report-snapshot/
+tirion-settings.toml
+
+# Keep night-shift run log & submission reports trackable!
 !runs/night-shift.log
 !reports/morning-report.md
 !reports/morning-report.html
+!reports/final_research_report.md
+!reports/figures/
+!reports/figures/*.png
+!reports/*.csv
+!reports/phase20_taskb_forensic_adjudication.md

@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Good morning! Here's what Project-Hypo did while you slept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&family=Caveat:wght@600;700&family=Bangers&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --ink:#1d1a2e; --ink-2:#4a4560; --muted:#6d6883;
+  --paper:#fff8ee; --card:#ffffff; --line:#1d1a2e;
+  --night-1:#0a0f2c; --night-2:#1a2259; --night-3:#3b2e74;
+  --dawn-1:#ff8a65; --dawn-2:#ffc46b; --sun:#ffd54a;
+  --grass:#2e9e5b; --grass-soft:#dff5e7;
+  --flag:#ffcf33; --flag-soft:#fff4c7;
+  --red:#e8504f; --red-soft:#ffe3e1;
+  --blue:#3d6df2; --blue-soft:#e3eaff;
+  --purple:#7b5cff; --purple-soft:#ece6ff;
+  --f-head:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --f-body:"Nunito","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
+  --f-hand:"Caveat","Segoe Print","Comic Sans MS",cursive;
+  --f-pow:"Bangers","Impact",sans-serif;
+  --shadow:5px 5px 0 var(--ink);
+  --r:18px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16.5px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+.mono{font-family:var(--f-mono);font-size:.88em}
+.wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+h1,h2,h3{font-family:var(--f-head);line-height:1.1;margin:0}
+h2{font-size:clamp(1.8rem,3.6vw,2.6rem);letter-spacing:-.01em}
+h3{font-size:1.25rem}
+.kicker{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.lede{color:var(--ink-2);max-width:64ch;font-size:1.06rem;margin:.6rem 0 0}
+section{padding:72px 0 8px}
+.sec-head{display:flex;gap:18px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:26px}
+.sec-num{font-family:var(--f-pow);font-size:1.1rem;letter-spacing:.06em;background:var(--ink);color:var(--sun);padding:2px 10px;border-radius:8px;display:inline-block;margin-bottom:10px}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(10,15,44,.86);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid #000}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:52px}
+.brand{font-family:var(--f-head);font-weight:700;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.brand .dot{width:12px;height:12px;border-radius:50%;background:var(--sun);box-shadow:0 0 12px var(--sun)}
+.nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.nav a{font-size:13.5px;font-weight:700;text-decoration:none;padding:6px 11px;border-radius:999px;color:#d9dcff;white-space:nowrap}
+.nav a:hover,.nav a:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:none}
+
+/* ---------- hero / sky ---------- */
+.sky{position:relative;color:#fff;overflow:hidden;
+  background:linear-gradient(180deg,var(--night-1) 0%,var(--night-2) 38%,var(--night-3) 62%,#a4527a 80%,var(--dawn-1) 92%,var(--dawn-2) 100%);
+  padding:70px 0 0}
+.stars{position:absolute;inset:0;pointer-events:none}
+.star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.moon{position:absolute;left:47%;top:40px;width:84px;height:84px;border-radius:50%;background:#fdf3c7;box-shadow:0 0 50px rgba(253,243,199,.55);animation:moonset 6s ease-in-out forwards}
+.moon::after{content:"";position:absolute;width:84px;height:84px;border-radius:50%;background:var(--night-1);left:24px;top:-10px}
+@keyframes moonset{from{transform:translateY(0)}to{transform:translateY(30px);opacity:.75}}
+.hero-grid{position:relative;display:grid;grid-template-columns:1.25fr .9fr;gap:40px;align-items:start}
+.hero h1{font-size:clamp(2.3rem,5.3vw,4.3rem);font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.hero h1 .wave{display:inline-block;animation:wave 2.4s ease-in-out 1s 2;transform-origin:70% 80%}
+@keyframes wave{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-8deg)}60%{transform:rotate(12deg)}}
+.hero .sub{font-size:clamp(1.1rem,1.9vw,1.35rem);color:#e5e4ff;max-width:36ch;margin:18px 0 0}
+.hero .sub b{color:var(--sun)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{font-family:var(--f-mono);font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,.35);color:#eef;background:rgba(255,255,255,.07)}
+
+.tldr{margin-top:34px;display:flex;gap:16px;align-items:flex-end}
+.tldr .bot{width:118px;flex:none}
+.bubble{position:relative;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:22px;padding:18px 22px;box-shadow:var(--shadow);font-weight:600}
+.bubble::before{content:"";position:absolute;left:-16px;bottom:26px;border:12px solid transparent;border-right:16px solid var(--ink)}
+.bubble::after{content:"";position:absolute;left:-9px;bottom:29px;border:9px solid transparent;border-right:12px solid #fff}
+.bubble ul{margin:6px 0 0;padding-left:20px}
+.bubble li{margin:4px 0}
+.bubble .tag{font-family:var(--f-mono);font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+
+.notes h3{font-family:var(--f-hand);font-size:2.1rem;color:#fff;margin:4px 0 10px;transform:rotate(-2deg)}
+.sticky{background:var(--flag);color:var(--ink);padding:16px 18px 14px;margin:0 0 18px;box-shadow:4px 6px 0 rgba(0,0,0,.35);position:relative;border-radius:3px 3px 14px 3px}
+.sticky:nth-child(2){transform:rotate(1.6deg)}
+.sticky:nth-child(3){transform:rotate(-1.4deg);background:#ffd9a8}
+.sticky:nth-child(4){transform:rotate(1deg);background:#c9f2d6}
+.sticky::before{content:"";position:absolute;top:-10px;left:50%;width:74px;height:20px;margin-left:-37px;background:rgba(255,255,255,.55);transform:rotate(-3deg)}
+.sticky .h{font-family:var(--f-hand);font-size:1.55rem;line-height:1.05;font-weight:700}
+.sticky p{margin:6px 0 0;font-size:14.5px;line-height:1.45}
+.sticky .why{font-size:13px;color:#4c4430}
+.horizon{position:relative;height:120px;margin-top:40px}
+.sun{position:absolute;left:50%;bottom:-70px;width:220px;height:220px;margin-left:-110px;border-radius:50%;background:radial-gradient(circle,#fff3b0 0%,var(--sun) 55%,#ffb347 100%);box-shadow:0 0 90px 30px rgba(255,213,74,.55);animation:rise 3.5s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes rise{from{transform:translateY(110px)}to{transform:translateY(0)}}
+.field{position:absolute;left:0;right:0;bottom:0;height:44px;background:repeating-linear-gradient(90deg,#2e9e5b 0 80px,#34ad64 80px 160px);border-top:3px solid #1f6e3f}
+.field::after{content:"";position:absolute;left:0;right:0;top:12px;height:3px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.75) 0 4px,transparent 4px 80px)}
+
+/* ---------- cards / generic ---------- */
+.card{background:var(--card);border:3px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:22px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.note{font-size:14px;color:var(--ink-2)}
+.pill{display:inline-block;font-family:var(--f-mono);font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;border:2px solid var(--ink);letter-spacing:.04em;white-space:nowrap}
+.pill.ok{background:var(--grass-soft)} .pill.warn{background:var(--flag-soft)} .pill.bad{background:var(--red-soft)} .pill.info{background:var(--blue-soft)} .pill.you{background:var(--purple-soft)}
+
+/* ---------- scoreboard ---------- */
+.board{background:#141226;border:4px solid #000;border-radius:24px;padding:26px;box-shadow:8px 8px 0 var(--ink);color:#fff;position:relative}
+.board::before,.board::after{content:"";position:absolute;top:-22px;width:14px;height:22px;background:#000}
+.board::before{left:18%} .board::after{right:18%}
+.board-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.board-title .live{font-family:var(--f-pow);font-size:1.7rem;letter-spacing:.08em;color:var(--sun)}
+.board-title .q{font-family:var(--f-mono);font-size:12px;color:#aab;letter-spacing:.1em}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tile{background:#0b0a17;border:2px solid #2d2a48;border-radius:14px;padding:14px 14px 12px}
+.tile .v{font-family:var(--f-mono);font-weight:700;font-size:clamp(1.55rem,3vw,2.25rem);color:#ffdf6b;text-shadow:0 0 10px rgba(255,200,60,.55);line-height:1.1;font-variant-numeric:tabular-nums}
+.tile .v.g{color:#7df0a6;text-shadow:0 0 10px rgba(100,240,160,.5)}
+.tile .v.r{color:#ff9a8f;text-shadow:0 0 10px rgba(255,120,110,.45)}
+.tile .l{font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#d8d6f0;margin-top:4px}
+.tile .s{font-size:12.5px;color:#9b98b8;margin-top:2px;line-height:1.35}
+
+/* ---------- comic ---------- */
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.panel{background:#fff;border:3.5px solid var(--ink);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;transition:transform .2s}
+.panel:nth-child(odd){transform:rotate(-.5deg)} .panel:nth-child(even){transform:rotate(.6deg)}
+.panel:hover{transform:rotate(0) translateY(-4px)}
+.scene{position:relative;height:218px;border-bottom:3.5px solid var(--ink);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.scene .t{position:absolute;left:10px;top:10px;font-family:var(--f-mono);font-weight:700;font-size:12.5px;background:var(--ink);color:#fff;padding:3px 8px;border-radius:6px;z-index:2}
+.scene .pow{position:absolute;right:14px;top:9px;font-family:var(--f-pow);font-size:1.6rem;line-height:1.2;letter-spacing:.04em;color:#fff;-webkit-text-stroke:1.5px var(--ink);text-shadow:3px 3px 0 var(--ink);transform:rotate(6deg);z-index:2}
+.scene .say{position:absolute;left:12px;right:12px;top:42px;background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:8px 12px;font-weight:800;font-size:14.5px;line-height:1.3;z-index:2}
+.scene .say::after{content:"";position:absolute;left:50%;bottom:-13px;margin-left:-8px;border:8px solid transparent;border-top:12px solid var(--ink)}
+.scene svg.bot{width:112px;height:112px;margin-bottom:-6px}
+.cap{padding:12px 14px 14px;font-size:14.5px;line-height:1.45}
+.cap b{font-family:var(--f-head);font-size:1.03rem}
+.s-night{background:linear-gradient(#1a2259,#3b2e74)} .s-mid{background:linear-gradient(#2a2a6e,#6b4c9a)}
+.s-warn{background:repeating-linear-gradient(135deg,#ffe58a 0 14px,#ffd54a 14px 28px)}
+.s-red{background:radial-gradient(circle,#ff9d8a,#e8504f)} .s-dawn{background:linear-gradient(#8e5aa0,#ff8a65)}
+.s-sun{background:radial-gradient(circle at 50% 110%,#fff3b0,#ffc46b 60%,#ff8a65)} .s-gpu{background:repeating-linear-gradient(90deg,#163a2a 0 10px,#1c4a35 10px 20px)}
+.s-blue{background:linear-gradient(#cfe0ff,#9db8ff)}
+
+/* ---------- timeline ---------- */
+#timeline svg{width:100%;height:auto;display:block}
+.tl-legend{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 0;font-size:13.5px;font-weight:700}
+.tl-legend span{display:inline-flex;align-items:center;gap:6px}
+.tl-legend i{width:16px;height:12px;border-radius:3px;border:2px solid var(--ink);display:inline-block}
+.tip{position:fixed;z-index:60;pointer-events:none;max-width:320px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 13px;font-size:13.5px;line-height:1.4;box-shadow:4px 4px 0 rgba(0,0,0,.3);opacity:0;transition:opacity .12s}
+.tip b{font-family:var(--f-head);color:var(--sun)}
+.tip .m{font-family:var(--f-mono);font-size:11.5px;color:#bbb}
+.tl-detail{margin-top:16px;min-height:64px;border:2.5px dashed var(--ink);border-radius:14px;padding:12px 16px;background:#fffdf7;font-size:15px}
+.tl-detail .m{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+/* ---------- results ---------- */
+.q-card h3{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.plain{background:var(--blue-soft);border:2.5px solid var(--ink);border-radius:14px;padding:12px 15px;margin:12px 0 4px;font-size:15px}
+.plain b{font-family:var(--f-head)}
+.chart svg{width:100%;height:auto;display:block}
+.bigline{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 6px}
+.bigline > div{flex:1 1 120px;border:2.5px solid var(--ink);border-radius:14px;padding:10px 12px;background:#fff}
+.bigline .v{font-family:var(--f-mono);font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums}
+.bigline .l{font-size:12.5px;color:var(--muted);font-weight:700}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.tabs button{font:inherit;font-weight:800;font-size:14px;padding:7px 14px;border-radius:999px;border:2.5px solid var(--ink);background:#fff;cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.tabs button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.caveat{display:flex;gap:12px;align-items:flex-start;background:var(--flag-soft);border:2.5px solid var(--ink);border-radius:14px;padding:12px 15px;margin-top:14px;font-size:14.5px}
+.caveat .ico{font-size:1.5rem;line-height:1}
+
+/* ---------- flags ---------- */
+.flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.flag{background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;position:relative}
+.flag .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.flag .when{font-family:var(--f-mono);font-size:12px;font-weight:700;color:var(--muted)}
+.flag h3{font-size:1.12rem;margin:2px 0 8px;display:flex;gap:8px;align-items:flex-start}
+.flag h3 .f{flex:none}
+.flag dl{margin:0;font-size:14.5px}
+.flag dt{font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.flag dd{margin:0}
+.flag-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.flag-filter button{font:inherit;font-weight:800;font-size:13.5px;padding:6px 13px;border-radius:999px;border:2.5px solid var(--ink);background:#fff;cursor:pointer}
+.flag-filter button[aria-pressed=true]{background:var(--ink);color:#fff}
+.flag-filter button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* ---------- GPU ---------- */
+.gauge-wrap{display:grid;grid-template-columns:260px 1fr;gap:26px;align-items:center}
+.gauge svg{width:100%;max-width:260px;height:auto;display:block;margin:0 auto}
+
+/* ---------- forensics ---------- */
+.verdict-toggle{display:inline-flex;border:3px solid var(--ink);border-radius:999px;overflow:hidden;box-shadow:3px 3px 0 var(--ink);margin:4px 0 18px}
+.verdict-toggle button{font:inherit;font-weight:800;font-size:14.5px;padding:8px 16px;border:0;background:#fff;cursor:pointer}
+.verdict-toggle button[aria-pressed=true]{background:var(--ink);color:#fff}
+.verdict-toggle button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.f-grid{display:grid;grid-template-columns:170px repeat(10,1fr);gap:7px;align-items:center}
+.f-grid .rl{font-weight:800;font-size:13.5px}
+.f-grid .rl small{display:block;font-family:var(--f-mono);font-weight:500;color:var(--muted);font-size:11px;white-space:nowrap}
+.f-grid .hd{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);text-align:center;line-height:1.2}
+.cell{aspect-ratio:1;border:2.5px solid var(--ink);border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:1.15rem;perspective:400px;cursor:default;transition:background .45s,transform .45s;background:var(--grass-soft)}
+.cell.bad{background:var(--red-soft)}
+.cell.flip{transform:rotateY(180deg)}
+.cell span{transition:transform .45s}
+.cell.flip span{transform:rotateY(180deg)}
+.f-msg{margin-top:16px;font-size:15.5px;font-weight:700}
+
+/* ---------- rules ---------- */
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.rule{background:#fff;border:3px solid var(--ink);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+.rule .big{font-size:2rem}
+.rule h3{font-size:1.08rem;margin:6px 0 4px}
+.rule p{margin:0;font-size:14.5px;color:var(--ink-2)}
+.crew{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px}
+.crew .m{display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 14px 8px 8px;box-shadow:3px 3px 0 var(--ink)}
+.crew svg{width:56px;height:56px}
+.crew b{font-family:var(--f-head);font-size:1.05rem;display:block}
+.crew small{color:var(--muted);font-weight:700;font-size:12.5px}
+
+/* ---------- footer ---------- */
+footer{margin-top:80px;background:var(--ink);color:#dcdaf0;padding:42px 0 50px}
+footer h2{color:#fff;font-size:2rem}
+footer .cols{display:grid;grid-template-columns:1.3fr 1fr;gap:30px;margin-top:16px}
+footer code,footer .mono{color:#ffdf6b}
+footer ul{margin:8px 0 0;padding-left:18px}
+footer li{margin:4px 0}
+
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
+.reveal.in{opacity:1;transform:none}
+
+@media (max-width:920px){
+  .hero-grid,.grid-2,.gauge-wrap,footer .cols{grid-template-columns:1fr}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .strip{grid-template-columns:1fr 1fr}
+  .rules{grid-template-columns:1fr 1fr}
+  .f-grid{grid-template-columns:110px repeat(10,1fr);gap:4px}
+  .f-grid .rl small{font-size:9.5px}
+  .cell{font-size:.9rem;border-radius:6px;border-width:2px}
+}
+@media (max-width:600px){
+  .strip,.rules{grid-template-columns:1fr}
+  .tldr{flex-direction:column;align-items:flex-start}
+  .bubble::before,.bubble::after{display:none}
+  .nav{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+}
+@media print{
+  .topbar,.stars,.moon{display:none}
+  .reveal{opacity:1;transform:none}
+  .panel,.card,.flag,.rule{box-shadow:none;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span>Project-Hypo · Morning Report</div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#score">Scoreboard</a>
+      <a href="#comic">The night</a>
+      <a href="#timeline">Timeline</a>
+      <a href="#results">Results</a>
+      <a href="#flags">Notes</a>
+      <a href="#gpu">GPU</a>
+      <a href="#forensics">30 for 30</a>
+      <a href="#rules">Rules kept</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<div class="sky">
+  <div class="stars" id="stars" aria-hidden="true"></div>
+  <div class="moon" aria-hidden="true"></div>
+  <div class="wrap hero">
+    <div class="hero-grid">
+      <div>
+        <div class="kicker" style="color:#b9b6ff">Wed, Dec 23 2026 · Run <span class="mono">hypo-mxz6kltw</span></div>
+        <h1>Good morning! <span class="wave">☕</span></h1>
+        <p class="sub">You slept. <b>85 agents</b> didn't. They spent the night teaching a laptop GPU to read <b>23.4 million rows</b> of NFL tracking data.</p>
+        <div class="chips">
+          <span class="chip">02:23 → 09:16 IST</span>
+          <span class="chip">20 cycles</span>
+          <span class="chip">RTX 3050 · 6 GB</span>
+          <span class="chip">Omega orchestrator</span>
+          <span class="chip">Tirion builders</span>
+        </div>
+
+        <div class="tldr">
+          <div class="bot" id="heroBot" aria-hidden="true"></div>
+          <div class="bubble">
+            <div class="tag">AT A GLANCE</div>
+            <ul>
+              <li><b>Headline:</b> from pre-snap information alone, the best model predicts a player's top speed on a play to about <b>±1.31 yd/s</b>, a 33% lower error than the average-guess baseline.</li>
+              <li><b>Verified:</b> all 30 Task B GPU runs passed a row-by-row check at 09:15.</li>
+              <li><b>Up next:</b> Phase 5 (stacking and calibration) is ready to start. <a href="#flags">Run notes ↓</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <aside class="notes" aria-labelledby="needs-you">
+        <h3 id="needs-you">✋ Needs you (3)</h3>
+        <div class="sticky">
+          <div class="h">1. Start Phase 5</div>
+          <p>Inputs are verified. Stacking, calibration and the 5-seed checks are ready to run.</p>
+          <p class="why">Why you: the run ended there, so it needs a fresh start.</p>
+        </div>
+        <div class="sticky">
+          <div class="h">2. Check Task B's R² before sharing</div>
+          <p>Peak-speed R² is 0.990. The target and some inputs come from the same combine table, so check them for overlap first.</p>
+          <p class="why">Why you: this is a judgment call on the data design.</p>
+        </div>
+        <div class="sticky">
+          <div class="h">3. Fix the "n = 497" typo</div>
+          <p>The protocol says 497 players. The real cohort is 510. Agents can't edit <span class="mono">protocol.json</span>, because it's protected.</p>
+          <p class="why">Why you: agents aren't allowed to edit protected files.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <div class="horizon" aria-hidden="true"><div class="sun"></div><div class="field"></div></div>
+</div>
+
+<main>
+
+<!-- ================= SCOREBOARD ================= -->
+<section id="score" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">01</span>
+        <h2>The overnight scoreboard</h2>
+        <p class="lede">Every number here comes from <span class="mono">night-shift.log</span> (256 events) or the files in <span class="mono">reports/</span>.</p>
+      </div>
+    </div>
+    <div class="board" role="group" aria-label="Scoreboard">
+      <div class="board-title"><span class="live">FINAL · NIGHT SHIFT</span><span class="q">BIG DATA BOWL 2027 · 20 CYCLES PLAYED</span></div>
+      <div class="tiles">
+        <div class="tile"><div class="v">6h 47m</div><div class="l">Active runtime</div><div class="s">02:23 → 09:16 IST</div></div>
+        <div class="tile"><div class="v g">83 / 85</div><div class="l">Agents finished OK</div><div class="s">1 timed out · 1 still running at snapshot</div></div>
+        <div class="tile"><div class="v">23.4M</div><div class="l">Rows read</div><div class="s">9 CSVs, 2.15 GiB → DuckDB + Parquet</div></div>
+        <div class="tile"><div class="v">14.56M</div><div class="l">Tokens used</div><div class="s">summed from 123 logged agent calls</div></div>
+        <div class="tile"><div class="v g">12 / 12</div><div class="l">Unit tests</div><div class="s">plus <span class="mono">eval_gate.py</span>: ready</div></div>
+        <div class="tile"><div class="v g">30 / 30</div><div class="l">GPU runs cleared</div><div class="s">row-by-row, tolerance 1e-5</div></div>
+        <div class="tile"><div class="v">1</div><div class="l">Restart survived</div><div class="s">resumed at cycle 19, nothing redone</div></div>
+        <div class="tile"><div class="v g">Ready</div><div class="l">Phase 5</div><div class="s">stacking &amp; calibration, up next</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COMIC ================= -->
+<section id="comic" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">02</span>
+        <h2>Last night, in 9 panels</h2>
+        <p class="lede">The real story of the night. Every panel is a logged event; times are IST.</p>
+      </div>
+    </div>
+    <div class="strip" id="strip"></div>
+  </div>
+</section>
+
+<!-- ================= TIMELINE ================= -->
+<section id="timeline" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">03</span>
+        <h2>The night, cycle by cycle</h2>
+        <p class="lede">Each block is one Omega planning cycle. Its height is the number of agents it ran. Hover or tap a block to see what happened in it. Striped blocks are time with no work running.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div id="tlChart"></div>
+      <div class="tl-legend" aria-hidden="true">
+        <span><i style="background:#7dd9a0"></i>Moved forward</span>
+        <span><i style="background:#ffd54a"></i>Slow / incomplete</span>
+        <span><i style="background:#b9a4ff"></i>Raised a decision</span>
+        <span><i style="background:#ff9a8f"></i>Stopped or rejected</span>
+        <span><i style="background:repeating-linear-gradient(135deg,#ccc 0 3px,#fff 3px 6px)"></i>Restarting</span>
+      </div>
+      <div class="tl-detail" id="tlDetail" aria-live="polite"><span class="m">Tap a block ↑</span><br/>The longest stretch was Cycle 14: 53 minutes of GPU training. The shortest was Cycle 10: two minutes of asking "are you sure it's 497?"</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<section id="results" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">04</span>
+        <h2>The box score</h2>
+        <p class="lede">Two questions, asked the strict way. We trained on 2023, scored on 2024, and never opened the 2025 test set (154,122 rows, still sealed).</p>
+      </div>
+    </div>
+
+    <div class="card q-card">
+      <h3>🏈 Question A: Can pre-snap info predict a player's top speed on a play? <span class="pill ok">trustworthy</span></h3>
+      <div class="plain"><b>In plain words:</b> we only use what you'd know before the ball is snapped (down, distance, formation, score, win probability, and so on). From that, the best model guesses a player's peak speed on the play to within about <b>1.31 yards per second</b>. Guessing the average every time gives 1.95. That's about a <b>33% smaller error</b>, and the model explains <b>55%</b> of the variation (R² 0.547).</div>
+      <div class="bigline">
+        <div><div class="v">1.3095</div><div class="l">Best RMSE (yd/s) · HistGradientBoosting</div></div>
+        <div><div class="v">0.5876</div><div class="l">Best F1 for "high burst" · CatBoost</div></div>
+        <div><div class="v">0.874</div><div class="l">Best ROC-AUC · HistGradientBoosting</div></div>
+        <div><div class="v">107,863</div><div class="l">2024 plays scored · 318 players</div></div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Task A target">
+        <button role="tab" aria-selected="true" data-t="rmse">Top speed (lower is better)</button>
+        <button role="tab" aria-selected="false" data-t="f1">"High burst" yes/no (higher is better)</button>
+      </div>
+      <div class="chart" id="taskA" role="img" aria-label="Task A model comparison with 95% bootstrap confidence intervals"></div>
+      <p class="note">The dots show each model's score on the 2024 validation plays. The whiskers are 95% bootstrap intervals (2,000 resamples). <b>Photo finish:</b> the top boosted-tree models' intervals overlap heavily, so call the top spot a tie, not a blowout.</p>
+    </div>
+
+    <div class="card q-card" style="margin-top:26px">
+      <h3>⏱️ Question B: Do combine drills predict in-game physical numbers? <span class="pill warn">promising, check first</span></h3>
+      <div class="plain"><b>In plain words:</b> we take 18 numbers from the pre-draft combine (40-yard dash, vertical, arm length, and so on) for 510 players, then predict three in-game numbers. Every fold tests on 102 players the model has never seen. Tree models won easily. The neural nets, with only 5 epochs and no tuning, were not close.</div>
+      <div class="tabs" role="tablist" aria-label="Task B target">
+        <button role="tab" aria-selected="true" data-b="peak_speed">Peak speed</button>
+        <button role="tab" aria-selected="false" data-b="p95_accel">p95 acceleration</button>
+        <button role="tab" aria-selected="false" data-b="workload">Workload</button>
+      </div>
+      <div class="chart" id="taskB" role="img" aria-label="Task B mean RMSE across 5 player-disjoint folds"></div>
+      <div class="caveat"><span class="ico">🔎</span><div><b>Worth a check:</b> peak-speed R² = 0.990 and workload R² = 0.914 are very high. Both targets come from <span class="mono">combine_player_features.parquet</span>, the same table as some inputs, so a quick overlap check is worthwhile before sharing them (sticky note #2).</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FLAGS ================= -->
+<section id="flags" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">05</span>
+        <h2>Run notes</h2>
+        <p class="lede">Issues the agents met during the night, how each one was handled, and what's left for today.</p>
+      </div>
+    </div>
+    <div class="flag-filter" role="group" aria-label="Filter flags">
+      <button aria-pressed="true" data-f="all">All</button>
+      <button aria-pressed="false" data-f="fixed">✅ Fixed overnight</button>
+      <button aria-pressed="false" data-f="deferred">⏸ Parked on purpose</button>
+      <button aria-pressed="false" data-f="you">✋ Needs you</button>
+    </div>
+    <div class="flags" id="flagList"></div>
+  </div>
+</section>
+
+<!-- ================= GPU ================= -->
+<section id="gpu" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">06</span>
+        <h2>The little GPU that could</h2>
+        <p class="lede">An RTX 3050 laptop GPU with 6 GB. It started the night with an out-of-memory crash and ended it with 34 finished CUDA runs.</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Memory used (peak)</h3>
+        <div class="gauge-wrap" style="margin-top:10px">
+          <div class="gauge" id="gauge" role="img" aria-label="Peak reserved VRAM 1,302 MB of 6,144 MB, 21 percent"></div>
+          <div>
+            <p style="margin:0"><b class="mono" style="font-size:1.4rem">1,302 MB</b> of 6,144 MB at peak.</p>
+            <p class="note">The first try asked for <b>26.13 GiB</b> in one go, on a card with 4.38 GiB free. The fix: validate in chunks of 128 rows, cap Task A training at 20,000 rows, and train for 5 epochs. No CPU fallback was used.</p>
+            <div class="bigline"><div><div class="v">34</div><div class="l">CUDA runs</div></div><div><div class="v">14.6 min</div><div class="l">total fit time</div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Optuna tuning: who got the best settings?</h3>
+        <p class="note" style="margin:6px 0 0">These are validation RMSE scores on top speed (lower is better). Each study ran 3 trials, which is small, so read this as "the trees agree".</p>
+        <div class="chart" id="optuna" role="img" aria-label="Optuna best validation RMSE by model"></div>
+        <p class="note">XGBoost's first 3 trials crashed on a shared-sampler bug. After the fix, its 3 good trials were kept, and the failed records stayed in the log too.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FORENSICS ================= -->
+<section id="forensics" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">07</span>
+        <h2>30 for 30: the case of the "wrong" answers</h2>
+        <p class="lede">At 08:37 an auditor rejected 20 of the 30 Task B GPU runs: their answer key (<span class="mono">y_true</span>) didn't match. At 09:15 a forensic agent re-checked every row, one by one. Flip between the two verdicts:</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="verdict-toggle" role="group" aria-label="Choose verdict">
+        <button aria-pressed="false" data-v="18">08:37 · Cycle 18 verdict</button>
+        <button aria-pressed="true" data-v="20">09:15 · Cycle 20 re-check</button>
+      </div>
+      <div class="f-grid" id="fgrid"></div>
+      <p class="f-msg" id="fmsg"></p>
+      <p class="note">Each square is one run: 2 models × 5 folds × 3 targets, 102 players each, joined 1-to-1 on <span class="mono">(nfl_id, fold)</span>. Hover a square to see its biggest difference. The largest gap anywhere was <b>0.00000118</b>, which is float32 rounding. The first check most likely used an exact-match rule with no stated tolerance. That's our best explanation, not a proof.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RULES / CREW ================= -->
+<section id="rules" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="sec-num">08</span>
+        <h2>Rules we didn't break</h2>
+        <p class="lede">The guardrails matter more than the scores. Here's what stayed locked all night.</p>
+      </div>
+    </div>
+    <div class="rules">
+      <div class="rule"><div class="big">🔒</div><h3>Protected files untouched</h3><p><span class="mono">protocol.json</span>, <span class="mono">eval_gate.py</span> and <span class="mono">data/splits/</span> weren't modified. That's why the n=497 typo is still yours to fix.</p></div>
+      <div class="rule"><div class="big">📦</div><h3>2025 test set still sealed</h3><p>154,122 rows, never used to pick a model. All scores above are on the 2024 validation set.</p></div>
+      <div class="rule"><div class="big">🧯</div><h3>No peeking at the future</h3><p>Task A uses a 15-feature pre-snap allowlist. Lag features we couldn't prove were time-safe (<span class="mono">hist_*</span>) were thrown out.</p></div>
+      <div class="rule"><div class="big">🤚</div><h3>Asked instead of guessed</h3><p>When 497 ≠ 510, the agents asked rather than invent 13 exclusions.</p></div>
+      <div class="rule"><div class="big">💾</div><h3>Pull the plug, lose nothing</h3><p>The restart at 09:01 resumed from the checkpoint. Cycles already done stayed done.</p></div>
+      <div class="rule"><div class="big">📝</div><h3>Log left untouched</h3><p>This page reads <span class="mono">night-shift.log</span> and never writes to it. The timeout and restart gaps are shown as they happened.</p></div>
+    </div>
+
+    <h3 style="margin:40px 0 4px">Meet the crew</h3>
+    <p class="note" style="margin:0">Here's who ran the 85 agent slots, by backend and mode, as counted from the log:</p>
+    <div class="crew" id="crew"></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>That's the night. ☀️ Have a great day.</h2>
+    <div class="cols">
+      <div>
+        <p>Your to-do list is the three sticky notes at the top: start Phase 5, check Task B's targets, and update the protocol count. Everything else was handled overnight.</p>
+        <p class="note" style="color:#aaa">Generated from the read-only snapshot <span class="mono">tmp-report-snapshot/</span>. All times are IST (UTC+5:30). Charts are drawn live in your browser from numbers copied out of the CSV and JSON receipts. There are no screenshots of charts.</p>
+      </div>
+      <div>
+        <b>Want the receipts?</b>
+        <ul>
+          <li><a href="final_research_report.md">final_research_report.md</a>: the full write-up</li>
+          <li><a href="ui-run/runs/night-shift.log">ui-run/runs/night-shift.log</a>: all 256 events</li>
+          <li><a href="reports/results_task_a.csv">results_task_a.csv</a> · <a href="reports/results_task_b.csv">results_task_b.csv</a></li>
+          <li><a href="reports/phase20_taskb_forensic_adjudication.md">Phase 20 forensic write-up</a></li>
+          <li><a href="ui-run/state/decisions.json">decisions.json</a>: every decision raised during the run</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+(() => {
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const NS = "http://www.w3.org/2000/svg";
+const INK = "#1d1a2e";
+
+/* ---------------- stars ---------------- */
+const stars = $("#stars");
+for (let i = 0; i < 70; i++) {
+  const s = document.createElement("span");
+  s.className = "star";
+  s.style.left = (Math.random() * 100) + "%";
+  s.style.top = (Math.random() * 58) + "%";
+  s.style.animationDelay = (Math.random() * 3) + "s";
+  const z = Math.random() < .2 ? 4 : 2;
+  s.style.width = s.style.height = z + "px";
+  stars.appendChild(s);
+}
+
+/* ---------------- robot mascot ---------------- */
+function robot(mood = "happy", color = "#7dd9a0", prop = "") {
+  const eyes = {
+    happy:   `<path d="M44 57 q6 -8 12 0 M64 57 q6 -8 12 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    normal:  `<circle cx="50" cy="56" r="5" fill="${INK}"/><circle cx="70" cy="56" r="5" fill="${INK}"/>`,
+    sleep:   `<path d="M44 57 h12 M64 57 h12" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+    worried: `<circle cx="50" cy="58" r="4.5" fill="${INK}"/><circle cx="70" cy="58" r="4.5" fill="${INK}"/><path d="M43 47 l12 4 M77 47 l-12 4" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`,
+    panic:   `<circle cx="50" cy="56" r="8" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="70" cy="56" r="8" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="50" cy="56" r="2.5" fill="${INK}"/><circle cx="70" cy="56" r="2.5" fill="${INK}"/>`,
+    dead:    `<path d="M45 51 l10 10 M55 51 l-10 10 M65 51 l10 10 M75 51 l-10 10" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+    stern:   `<rect x="44" y="54" width="12" height="5" rx="2" fill="${INK}"/><rect x="64" y="54" width="12" height="5" rx="2" fill="${INK}"/><path d="M42 48 l14 3 M78 48 l-14 3" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+    wink:    `<path d="M44 57 q6 -8 12 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="70" cy="56" r="5" fill="${INK}"/>`
+  }[mood];
+  const mouth = {
+    happy: `<path d="M50 68 q10 9 20 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    normal:`<path d="M52 70 h16" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+    sleep: `<path d="M54 70 q6 4 12 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+    worried:`<path d="M50 72 q5 -5 10 0 q5 5 10 0" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+    panic: `<ellipse cx="60" cy="72" rx="6" ry="7" fill="${INK}"/>`,
+    dead:  `<path d="M51 71 h18" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`,
+    stern: `<path d="M50 72 q10 -6 20 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    wink:  `<path d="M50 68 q10 9 20 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`
+  }[mood];
+  const extras = {
+    worried: `<path d="M86 40 q5 8 0 12 q-5 -4 0 -12z" fill="#7cc4ff" stroke="${INK}" stroke-width="2"/>`,
+    panic:   `<path d="M88 38 q5 8 0 12 q-5 -4 0 -12z M30 44 q4 7 0 10 q-4 -3 0 -10z" fill="#7cc4ff" stroke="${INK}" stroke-width="2"/>`,
+    sleep:   `<text x="88" y="34" font-family="Bangers,Impact" font-size="16" fill="#fff" stroke="${INK}" stroke-width="1">Z</text><text x="98" y="22" font-family="Bangers,Impact" font-size="12" fill="#fff" stroke="${INK}" stroke-width="1">z</text>`
+  }[mood] || "";
+  const props = {
+    coffee: `<g transform="translate(86 82)"><rect x="0" y="0" width="18" height="20" rx="3" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M18 5 q8 0 8 6 q0 6 -8 6" fill="none" stroke="${INK}" stroke-width="3"/><path d="M5 -4 q3 -5 0 -9 M11 -4 q3 -5 0 -9" stroke="#fff" stroke-width="2" fill="none"/></g>`,
+    glass:  `<g transform="translate(84 78)"><circle cx="10" cy="10" r="10" fill="#e6f4ff" stroke="${INK}" stroke-width="3.5"/><path d="M17 17 l10 10" stroke="${INK}" stroke-width="5" stroke-linecap="round"/></g>`,
+    chip:   `<g transform="translate(83 82)"><rect x="0" y="0" width="24" height="18" rx="3" fill="#2e9e5b" stroke="${INK}" stroke-width="3"/><path d="M4 -4 v4 M10 -4 v4 M16 -4 v4 M4 18 v4 M10 18 v4 M16 18 v4" stroke="${INK}" stroke-width="2.5"/></g>`,
+    plug:   `<g transform="translate(84 86)"><rect x="0" y="0" width="16" height="14" rx="3" fill="#ddd" stroke="${INK}" stroke-width="3"/><path d="M4 0 v-7 M12 0 v-7" stroke="${INK}" stroke-width="3"/><path d="M8 14 q0 14 -14 16" stroke="${INK}" stroke-width="3" fill="none"/></g>`,
+    flag:   `<g transform="translate(86 70)"><path d="M2 0 v34" stroke="${INK}" stroke-width="3"/><path d="M2 0 h18 l-5 6 l5 6 h-18z" fill="#ffcf33" stroke="${INK}" stroke-width="2.5"/></g>`,
+    ball:   `<g transform="translate(84 84) rotate(-25)"><ellipse cx="12" cy="8" rx="13" ry="8" fill="#a0522d" stroke="${INK}" stroke-width="3"/><path d="M6 8 h12 M9 5 v6 M12 5 v6 M15 5 v6" stroke="#fff" stroke-width="1.8"/></g>`
+  }[prop] || "";
+  return `<svg class="bot" viewBox="0 0 120 120" xmlns="${NS}" aria-hidden="true">
+    <line x1="60" y1="14" x2="60" y2="28" stroke="${INK}" stroke-width="3.5"/>
+    <circle cx="60" cy="12" r="6" fill="${mood === "dead" ? "#999" : "#ffd54a"}" stroke="${INK}" stroke-width="3"/>
+    <rect x="24" y="28" width="72" height="58" rx="16" fill="${color}" stroke="${INK}" stroke-width="3.5"/>
+    <rect x="34" y="40" width="52" height="40" rx="10" fill="#fdfcf6" stroke="${INK}" stroke-width="2.5"/>
+    <circle cx="40" cy="74" r="4" fill="#ffb3b3" opacity=".8"/><circle cx="80" cy="74" r="4" fill="#ffb3b3" opacity=".8"/>
+    ${eyes}${mouth}
+    <rect x="42" y="86" width="36" height="26" rx="8" fill="${color}" stroke="${INK}" stroke-width="3.5"/>
+    <rect x="17" y="54" width="8" height="18" rx="4" fill="${color}" stroke="${INK}" stroke-width="3"/>
+    <rect x="95" y="54" width="8" height="18" rx="4" fill="${color}" stroke="${INK}" stroke-width="3"/>
+    ${extras}${props}
+  </svg>`;
+}
+$("#heroBot").innerHTML = robot("wink", "#ffd54a", "coffee");
+
+/* ---------------- comic strip ---------------- */
+const panels = [
+  { t:"02:23", scene:"s-night", mood:"happy", color:"#7dd9a0", prop:"ball", pow:"KICKOFF!",
+    say:"You sleep. I've got 23.4 million rows to read.",
+    cap:"<b>Cycle 1.</b> Omega plans the first wave. Three agents profile 9 CSVs into DuckDB and Parquet, and throw out 32,095 duplicate timestamps before computing any speeds." },
+  { t:"03:27", scene:"s-mid", mood:"worried", color:"#ffd54a", prop:"", pow:"…STILL GOING",
+    say:"This bootstrap is taking a while…",
+    cap:"<b>Cycles 3–4.</b> The first baseline run is cancelled after ~43 minutes, and the second also stalls. The agents switch to checkpointed, resumable runs." },
+  { t:"04:24", scene:"s-red", mood:"panic", color:"#ff9a8f", prop:"", pow:"PANIC!",
+    say:"THE PARQUET FILES ARE GONE!!",
+    cap:"<b>Cycle 5</b> raises the alarm. <b>Cycle 6</b> checks again: all three files were there the whole time. A false alarm, and it's logged as one." },
+  { t:"05:31", scene:"s-night", mood:"dead", color:"#c7c3d9", prop:"", pow:"TIMEOUT",
+    say:"…",
+    cap:"<b>Cycle 6.</b> One Tirion build agent times out after an hour, so its validator is <i>skipped</i> rather than run on missing work. Cycle 7 picks the job back up." },
+  { t:"06:34", scene:"s-dawn", mood:"happy", color:"#7dd9a0", prop:"", pow:"FIXED!",
+    say:"HistGB crashed and CatBoost was missing. Fixed both!",
+    cap:"<b>Cycle 8.</b> Dense input for HistGradientBoosting, CatBoost installed to a local folder. The baseline matrix is complete: 135 results, 0 failures." },
+  { t:"06:43", scene:"s-blue", mood:"worried", color:"#b9a4ff", prop:"", pow:"HUH?",
+    say:"The rules say 497 players. I count 510.",
+    cap:"<b>Cycles 9–11.</b> Rather than guess which 13 players to drop, the agents <b>refuse to invent exclusions</b>. The cohort stays at all 510." },
+  { t:"07:14", scene:"s-gpu", mood:"panic", color:"#7dd9a0", prop:"chip", pow:"OOM!",
+    say:"You want 26 GB?! I have SIX.",
+    cap:"<b>Cycle 14.</b> The agents chunk validation, cap training rows and bound the epochs. Result: 34 CUDA runs and 4 Optuna studies, with VRAM peaking at just 1.3 GB." },
+  { t:"08:37", scene:"s-warn", mood:"stern", color:"#ff9a8f", prop:"flag", pow:"REJECTED",
+    say:"20 of 30 runs: your answer key is WRONG.",
+    cap:"<b>Cycle 18.</b> A strict auditor flags 20 GPU runs for a closer look. Then, at 08:44, the process restarts and comes back 16 min later at Cycle 19." },
+  { t:"09:15", scene:"s-sun", mood:"happy", color:"#ffd54a", prop:"glass", pow:"CASE CLOSED",
+    say:"They were fine all along. Off by 0.00000118.",
+    cap:"<b>Cycle 20.</b> A forensic row-by-row check clears all 30 runs. The sun's up. Good morning! ☀️" }
+];
+$("#strip").innerHTML = panels.map(p => `
+  <figure class="panel" style="margin:0">
+    <div class="scene ${p.scene}">
+      <span class="t">${p.t}</span>
+      <span class="pow">${p.pow}</span>
+      <div class="say">${p.say}</div>
+      ${robot(p.mood, p.color, p.prop)}
+    </div>
+    <figcaption class="cap">${p.cap}</figcaption>
+  </figure>`).join("");
+
+/* ---------------- tooltip helpers ---------------- */
+const tip = $("#tip");
+function showTip(html, e) {
+  tip.innerHTML = html; tip.style.opacity = 1; moveTip(e);
+}
+function moveTip(e) {
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 10);
+  const y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 10);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.style.opacity = 0; }
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+/* ---------------- timeline ---------------- */
+const toMin = s => { const [h, m, sec = 0] = s.split(":").map(Number); return h * 60 + m + sec / 60; };
+const cycles = [
+  [1,"02:23:02","02:28:26",3,"ok","Profile 9 CSVs → Parquet cache","Nine Parquet caches plus a cleaned combine-tracking table (463,189 → 431,094 rows)."],
+  [2,"02:28:26","02:38:06",4,"ok","Leak-free features & shards","Feature tables built; 1,919 game shards pass alignment; 5/5 tests."],
+  [3,"02:38:06","03:27:46",4,"slow","Baselines, take 1","Full CPU campaign cancelled after ~43 min; only 3 partial CSVs."],
+  [4,"03:27:46","04:24:26",4,"slow","Baselines, take 2","Faster bootstrap code, smoke tests pass, still no final summaries."],
+  [5,"04:24:26","04:29:43",4,"ask","\"Inputs missing!\"","Raised a decision to restore Parquet inputs (auto-approved by Night-Shift Auto mode)."],
+  [6,"04:29:43","05:32:02",3,"slow","False alarm + timeout","Inputs were present all along. One Tirion build agent timed out after ~1 h; its validator was skipped."],
+  [7,"05:32:02","06:34:16",3,"slow","Baselines run, matrix partial","11 Task A + 105 Task B rows; two models missing."],
+  [8,"06:34:16","06:43:16",4,"ok","Matrix complete","Fixed HistGB sparse input, installed CatBoost locally → 15 Task A + 120 Task B rows, 0 failures."],
+  [9,"06:43:16","06:46:10",3,"ask","497 vs 510?","Protocol says n=497; data has 510. Refused to invent 13 exclusions; raised a decision (auto-approved)."],
+  [10,"06:46:10","06:48:31",3,"ask","Asked again","Still no authoritative 497 roster found."],
+  [11,"06:48:31","06:51:38",4,"stop","Refuses to guess","Hard evidence blocker: flagged rather than guessed."],
+  [12,"06:57:42","07:04:13",4,"ok","CUDA comes online","RTX 3050 detected; model module + shape tests added."],
+  [13,"07:04:13","07:14:27",5,"ok","GPU smoke run","ResidualMLP trains 1 epoch on all Task A/B units."],
+  [14,"07:14:27","08:07:26",5,"ok","The big GPU campaign","34 CUDA runs + 4 Optuna studies. OOM fixed by chunking. Sequence models deferred (NO-GO audit)."],
+  [15,"08:07:26","08:18:53",6,"slow","Check the receipts","34 run receipts verified; Task B acceptance still open."],
+  [16,"08:18:53","08:32:07",7,"ok","Workload runs regenerated","All 5 folds × 102 players rebuilt for workload."],
+  [17,"08:32:07","08:37:38",5,"ok","Tests & gate green","12/12 tests, eval gate ready."],
+  [18,"08:37:38","08:44:38",4,"stop","20 of 30 rejected","Row-level audit rejects all peak-speed & p95-accel GPU runs."],
+  ["gap","08:44:38","09:01:00",0,"gap","Restart (16m 22s)","Process went down during Cycle 19 planning (cause not logged). Resumed at Cycle 19 with 18 cycle records intact."],
+  [19,"09:01:00","09:11:10",7,"stop","Root cause: inconclusive","Diagnosis finds no defect to repair; runs kept as they are."],
+  [20,"09:11:10","09:16:49",3,"win","Forensics: 30/30 clean","All 30 runs match within 1e-5. Repair manifest written; final auditor still running at snapshot."]
+];
+const fill = { ok:"#7dd9a0", slow:"#ffd54a", ask:"#b9a4ff", stop:"#ff9a8f", win:"#57c785", gap:"url(#hatch)" };
+function drawTimeline() {
+  const W = 1100, H = 320, L = 46, R = 20, T = 70, B = 52;
+  const t0 = toMin("02:15"), t1 = toMin("09:25");
+  const x = m => L + (m - t0) / (t1 - t0) * (W - L - R);
+  const base = H - B, unit = (base - T) / 7.4;
+  const svg = el("svg", { viewBox:`0 0 ${W} ${H}`, role:"img", "aria-label":"Timeline of 20 cycles from 02:23 to 09:16 IST" });
+  const defs = el("defs", {}, svg);
+  const pat = el("pattern", { id:"hatch", width:8, height:8, patternUnits:"userSpaceOnUse", patternTransform:"rotate(45)" }, defs);
+  el("rect", { width:8, height:8, fill:"#fff" }, pat);
+  el("rect", { width:4, height:8, fill:"#cfcbe0" }, pat);
+  // sky band
+  const g = el("linearGradient", { id:"skyg", x1:0, x2:1, y1:0, y2:0 }, defs);
+  [["0","#1a2259"],["0.55","#6b4c9a"],["0.85","#ff8a65"],["1","#ffd54a"]].forEach(([o,c]) => el("stop", { offset:o, "stop-color":c }, g));
+  el("rect", { x:L, y:8, width:W - L - R, height:22, rx:11, fill:"url(#skyg)", stroke:INK, "stroke-width":2.5 }, svg);
+  const moon = el("text", { x:L + 8, y:25, "font-size":14 }, svg); moon.textContent = "🌙";
+  const sun = el("text", { x:W - R - 24, y:25, "font-size":14 }, svg); sun.textContent = "☀️";
+  // grid
+  for (let h = 3; h <= 9; h++) {
+    const xx = x(h * 60);
+    el("line", { x1:xx, x2:xx, y1:T - 6, y2:base, stroke:"#e7e2d6", "stroke-dasharray":"3 4" }, svg);
+    const tx = el("text", { x:xx, y:base + 22, "text-anchor":"middle", "font-family":"JetBrains Mono,monospace", "font-size":13, "font-weight":700, fill:"#6d6883" }, svg);
+    tx.textContent = String(h).padStart(2, "0") + ":00";
+  }
+  [2,4,6].forEach(n => {
+    const yy = base - n * unit;
+    el("line", { x1:L, x2:W - R, y1:yy, y2:yy, stroke:"#f0ece2" }, svg);
+    const tx = el("text", { x:L - 8, y:yy + 4, "text-anchor":"end", "font-family":"JetBrains Mono,monospace", "font-size":11, fill:"#9a95ad" }, svg);
+    tx.textContent = n;
+  });
+  const lab = el("text", { x:L - 40, y:T - 14, "font-family":"Nunito,sans-serif", "font-size":11.5, "font-weight":800, fill:"#9a95ad" }, svg);
+  lab.textContent = "agents";
+  el("line", { x1:L, x2:W - R, y1:base, y2:base, stroke:INK, "stroke-width":3 }, svg);
+  const detail = $("#tlDetail");
+  cycles.forEach(c => {
+    const [id, s, e, n, st, title, info] = c;
+    const xs = x(toMin(s)), xe = x(toMin(e));
+    const h = st === "gap" ? (base - T - 4) : Math.max(n, 1) * unit;
+    const r = el("rect", { x:xs + .8, y:base - h, width:Math.max(xe - xs - 1.6, 5), height:h, rx:4, fill:fill[st], stroke:INK, "stroke-width":2.2, tabindex:0, style:"cursor:pointer" }, svg);
+    const dur = Math.round(toMin(e) - toMin(s));
+    const head = id === "gap" ? "⏸ " + title : `Cycle ${id} · ${title}`;
+    const html = `<b>${head}</b><br/>${info}<br/><span class="m">${s.slice(0,5)}–${e.slice(0,5)} IST · ${dur} min${n ? " · " + n + " agents" : ""}</span>`;
+    r.addEventListener("mouseenter", ev => { showTip(html, ev); r.setAttribute("stroke-width", 4); });
+    r.addEventListener("mousemove", moveTip);
+    r.addEventListener("mouseleave", () => { hideTip(); r.setAttribute("stroke-width", 2.2); });
+    const pick = () => { detail.innerHTML = `<span class="m">${s.slice(0,5)}–${e.slice(0,5)} IST · ${dur} min${n ? " · " + n + " agents" : ""}</span><br/><b style="font-family:var(--f-head)">${head}</b>: ${info}`; };
+    r.addEventListener("click", pick);
+    r.addEventListener("focus", pick);
+    r.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+    if (id !== "gap" && xe - xs > 16) {
+      const tx = el("text", { x:(xs + xe) / 2, y:base - h - 6, "text-anchor":"middle", "font-family":"Fredoka,sans-serif", "font-size":12, "font-weight":700, fill:INK, "pointer-events":"none" }, svg);
+      tx.textContent = id;
+    }
+  });
+  // annotations
+  [["08:52","restart"]].forEach(([t, txt]) => {
+    const xx = x(toMin(t));
+    const tx = el("text", { x:xx, y:T - 14, "text-anchor":"middle", "font-family":"Caveat,cursive", "font-size":17, "font-weight":700, fill:"#7b5cff" }, svg);
+    tx.textContent = txt;
+  });
+  $("#tlChart").appendChild(svg);
+}
+drawTimeline();
+
+/* ---------------- Task A dot-whisker ---------------- */
+const taskA = {
+  rmse: { better:"low", unit:"RMSE, yd/s", rows:[
+    ["HistGradientBoosting",1.3095,1.2702,1.3481],["LightGBM",1.3118,1.2727,1.3501],["CatBoost",1.3149,1.2762,1.3538],
+    ["XGBoost",1.3303,1.2920,1.3677],["Ridge",1.3452,1.3045,1.3842],["RandomForest",1.3470,1.3097,1.3837],
+    ["ExtraTrees",1.4184,1.3792,1.4573],["ElasticNet (≈ guess the average)",1.9461,1.9006,1.9968]] , lo:1.2, hi:2.05 },
+  f1: { better:"high", unit:"F1 score", rows:[
+    ["CatBoost",0.5876,0.5273,0.6417],["LightGBM",0.5849,0.5225,0.6404],["XGBoost",0.5831,0.5232,0.6366],
+    ["LogisticRegression",0.5821,0.5204,0.6356],["HistGradientBoosting",0.5807,0.5139,0.6374],
+    ["ExtraTrees",0.5711,0.5069,0.6274],["RandomForest",0.5662,0.4982,0.6245]], lo:0.47, hi:0.67 }
+};
+function drawTaskA(key) {
+  const d = taskA[key], host = $("#taskA"); host.innerHTML = "";
+  const W = 1000, rowH = 38, T = 16, B = 44, L = 250, R = 90;
+  const H = T + B + d.rows.length * rowH;
+  const x = v => L + (v - d.lo) / (d.hi - d.lo) * (W - L - R);
+  const svg = el("svg", { viewBox:`0 0 ${W} ${H}` }, host);
+  const step = key === "rmse" ? 0.1 : 0.05;
+  for (let v = Math.ceil(d.lo / step) * step; v <= d.hi + 1e-9; v += step) {
+    const xx = x(v);
+    el("line", { x1:xx, x2:xx, y1:T - 4, y2:H - B + 4, stroke:"#eee8db" }, svg);
+    const t = el("text", { x:xx, y:H - B + 22, "text-anchor":"middle", "font-family":"JetBrains Mono,monospace", "font-size":12.5, fill:"#6d6883" }, svg);
+    t.textContent = v.toFixed(2);
+  }
+  const ax = el("text", { x:(L + W - R) / 2, y:H - 6, "text-anchor":"middle", "font-family":"Nunito,sans-serif", "font-size":13, "font-weight":800, fill:"#6d6883" }, svg);
+  ax.textContent = d.unit + (d.better === "low" ? "  ← better" : "  better →");
+  d.rows.forEach((r, i) => {
+    const [name, v, lo, hi] = r, cy = T + i * rowH + rowH / 2, best = i === 0;
+    if (best) el("rect", { x:4, y:cy - rowH / 2 + 3, width:W - 8, height:rowH - 6, rx:10, fill:"#fff4c7", stroke:INK, "stroke-width":2 }, svg);
+    const nt = el("text", { x:L - 14, y:cy + 5, "text-anchor":"end", "font-family":"Nunito,sans-serif", "font-size":14.5, "font-weight":best ? 900 : 700, fill:INK }, svg);
+    nt.textContent = (best ? "🏆 " : "") + name;
+    el("line", { x1:x(lo), x2:x(hi), y1:cy, y2:cy, stroke:INK, "stroke-width":3, "stroke-linecap":"round" }, svg);
+    el("line", { x1:x(lo), x2:x(lo), y1:cy - 7, y2:cy + 7, stroke:INK, "stroke-width":3 }, svg);
+    el("line", { x1:x(hi), x2:x(hi), y1:cy - 7, y2:cy + 7, stroke:INK, "stroke-width":3 }, svg);
+    const dot = el("circle", { cx:x(v), cy, r:9, fill:best ? "#ffd54a" : (name.startsWith("ElasticNet") ? "#ff9a8f" : "#7dd9a0"), stroke:INK, "stroke-width":3 }, svg);
+    const vt = el("text", { x:W - R + 14, y:cy + 5, "font-family":"JetBrains Mono,monospace", "font-size":13.5, "font-weight":700, fill:INK }, svg);
+    vt.textContent = v.toFixed(4);
+    const html = `<b>${name}</b><br/>${d.unit}: ${v.toFixed(4)}<br/><span class="m">95% CI [${lo.toFixed(4)}, ${hi.toFixed(4)}]</span>`;
+    dot.addEventListener("mouseenter", ev => showTip(html, ev)); dot.addEventListener("mousemove", moveTip); dot.addEventListener("mouseleave", hideTip);
+  });
+}
+drawTaskA("rmse");
+$$('[data-t]').forEach(b => b.addEventListener("click", () => {
+  $$('[data-t]').forEach(x => x.setAttribute("aria-selected", x === b)); drawTaskA(b.dataset.t);
+}));
+
+/* ---------------- Task B bars ---------------- */
+const taskB = {
+  peak_speed: { unit:"mean RMSE across 5 folds", r2:"best R² 0.990 ⚠️", rows:[["RandomForest",0.4310],["XGBoost",0.4422],["ExtraTrees",0.4515],["CatBoost",0.6453],["LightGBM",0.6994],["HistGradientBoosting",0.7313],["Ridge",3.1315],["ElasticNet",3.8412]], cuda:"CUDA nets (untuned, 5 epochs): 8.82–9.22" },
+  p95_accel: { unit:"mean RMSE across 5 folds", r2:"best R² 0.700", rows:[["ExtraTrees",0.3408],["CatBoost",0.3467],["RandomForest",0.3531],["HistGradientBoosting",0.3578],["LightGBM",0.3582],["XGBoost",0.3845],["Ridge",0.3916],["ElasticNet",0.6241]], cuda:"CUDA nets (untuned, 5 epochs): 2.09–2.41" },
+  workload: { unit:"mean RMSE across 5 folds", r2:"best R² 0.914 ⚠️", rows:[["ExtraTrees",62.5529],["RandomForest",64.3369],["CatBoost",64.678],["HistGradientBoosting",70.1395],["XGBoost",70.9424],["LightGBM",71.2491],["Ridge",121.439],["ElasticNet",144.9274]], cuda:"CUDA nets (untuned, 5 epochs): 366.2–366.8" }
+};
+function drawTaskB(key) {
+  const d = taskB[key], host = $("#taskB"); host.innerHTML = "";
+  const W = 1000, rowH = 34, T = 10, B = 40, L = 230, R = 110;
+  const H = T + B + d.rows.length * rowH;
+  const max = Math.max(...d.rows.map(r => r[1])) * 1.05;
+  const x = v => L + v / max * (W - L - R);
+  const svg = el("svg", { viewBox:`0 0 ${W} ${H}` }, host);
+  d.rows.forEach((r, i) => {
+    const [name, v] = r, y = T + i * rowH, best = i === 0;
+    const nt = el("text", { x:L - 14, y:y + rowH / 2 + 5, "text-anchor":"end", "font-family":"Nunito,sans-serif", "font-size":14.5, "font-weight":best ? 900 : 700, fill:INK }, svg);
+    nt.textContent = (best ? "🏆 " : "") + name;
+    const bar = el("rect", { x:L, y:y + 5, width:0, height:rowH - 10, rx:7, fill:best ? "#ffd54a" : (i >= 6 ? "#ff9a8f" : "#7dd9a0"), stroke:INK, "stroke-width":2.5 }, svg);
+    requestAnimationFrame(() => { bar.style.transition = "width .7s cubic-bezier(.2,.8,.2,1)"; bar.setAttribute("width", x(v) - L); });
+    const vt = el("text", { x:x(v) + 10, y:y + rowH / 2 + 5, "font-family":"JetBrains Mono,monospace", "font-size":13.5, "font-weight":700, fill:INK }, svg);
+    vt.textContent = v.toFixed(v > 10 ? 1 : 4);
+  });
+  const ax = el("text", { x:L, y:H - 10, "font-family":"Nunito,sans-serif", "font-size":13, "font-weight":800, fill:"#6d6883" }, svg);
+  ax.textContent = `${d.unit} · shorter is better · ${d.r2} · ${d.cuda}`;
+}
+drawTaskB("peak_speed");
+$$('[data-b]').forEach(b => b.addEventListener("click", () => {
+  $$('[data-b]').forEach(x => x.setAttribute("aria-selected", x === b)); drawTaskB(b.dataset.b);
+}));
+
+/* ---------------- flags ---------------- */
+const flags = [
+  { when:"03:27 · Cycles 3–4", title:"Baseline run too slow, cancelled twice", what:"The 2,000-rep bootstrap across 135 models ran ~43 min without finishing, twice.", did:"Rewrote it to checkpoint and resume per unit, so no finished unit is redone.", s:"fixed" },
+  { when:"04:24 · Cycle 5", title:"False alarm: \"inputs missing\"", what:"An agent reported the processed Parquet inputs were gone and asked for help.", did:"The next cycle re-checked: the files were present and readable. Logged as a false alarm, not hidden.", s:"fixed" },
+  { when:"05:31 · Cycle 6", title:"A Tirion agent timed out", what:"The CPU baseline builder hit its time limit after ~1 hour.", did:"Its downstream validator was skipped rather than run on missing work. Cycle 7 restarted the job.", s:"fixed" },
+  { when:"06:34 · Cycle 8", title:"Two models crashed / missing", what:"HistGradientBoosting choked on sparse input, and CatBoost wasn't installed (WinError 5 on the user-site install).", did:"Dense float32 input for HGB only; CatBoost installed to a workspace-local folder. Matrix complete: 135 rows, 0 failures.", s:"fixed" },
+  { when:"06:43 · Cycles 9–11", title:"Protocol says 497 players, data says 510", what:"No source anywhere defined which 13 players to drop.", did:"Asked instead of inventing exclusions. The cohort stays at all 510.", s:"you", you:"Fix the typo in protocol.json (protected, so agents can't)." },
+  { when:"07:14 · Cycle 14", title:"GPU out of memory: 26 GB on a 6 GB card", what:"Full-batch AttentionTabular validation asked for 26.13 GiB.", did:"Chunked validation (128), Task A train capped at 20k rows, 5 epochs. Peak VRAM ended at 1.3 GB.", s:"fixed" },
+  { when:"Cycle 14", title:"Optuna XGBoost: 3 trials crashed", what:"A shared sampler between studies threw an IntersectionSearchSpace error.", did:"Gave each study its own seeded sampler and resumed. The 3 failed trial records are kept, not deleted.", s:"fixed" },
+  { when:"Cycle 14", title:"Old checkpoint didn't fit new model", what:"A legacy checkpoint had 37 features; the new pipeline had 36.", did:"Resume identity now includes the feature schema; mismatched checkpoints restart from epoch 0.", s:"fixed" },
+  { when:"Cycle 14", title:"Sequence models (1D-CNN + BiGRU) deferred", what:"The shard audit found missing drill keys and 7,880 unmatched game rows.", did:"Marked a machine-readable NO-GO and deferred, rather than training on misaligned labels.", s:"deferred" },
+  { when:"Cycle 14", title:"History lag features thrown out", what:"Could not prove hist_* features only used past games.", did:"Excluded (chronology_mode = none_NO_GO). Task A uses the 15-feature pre-snap allowlist only.", s:"deferred" },
+  { when:"08:37 · Cycle 18", title:"20 of 30 GPU runs wrongly rejected", what:"A row-level check said the answer key didn't match for peak speed and p95 acceleration.", did:"Cycle 20's forensic re-check: all 30 match within 1e-5 (max gap 1.18e-6). Likely cause: no tolerance in the first check.", s:"fixed" },
+  { when:"08:44 · Cycle 19", title:"Process restarted mid-planning", what:"16 min 22 s with no events; the cause wasn't logged.", did:"Resumed at Cycle 19 from 18 saved cycle records. Nothing re-run.", s:"fixed" },
+  { when:"09:16 · end", title:"Phase 5 queued for today", what:"Stacking, calibration and 5-seed stability were waiting on the Task B check, which cleared at 09:15.", did:"Inputs are verified and ready.", s:"you", you:"Start Phase 5, and check Task B targets before quoting R² 0.99." }
+];
+const sLabel = { fixed:'<span class="pill ok">✅ fixed overnight</span>', deferred:'<span class="pill info">⏸ parked on purpose</span>', you:'<span class="pill you">✋ needs you</span>' };
+function drawFlags(f) {
+  $("#flagList").innerHTML = flags.filter(x => f === "all" || x.s === f).map(x => `
+    <article class="flag">
+      <div class="top"><span class="when">${x.when}</span>${sLabel[x.s]}</div>
+      <h3>${x.title}</h3>
+      <dl><dt>What happened</dt><dd>${x.what}</dd><dt>What the agents did</dt><dd>${x.did}</dd>${x.you ? `<dt>Your move</dt><dd><b>${x.you}</b></dd>` : ""}</dl>
+    </article>`).join("");
+}
+drawFlags("all");
+$$('[data-f]').forEach(b => b.addEventListener("click", () => {
+  $$('[data-f]').forEach(x => x.setAttribute("aria-pressed", x === b)); drawFlags(b.dataset.f);
+}));
+
+/* ---------------- GPU gauge ---------------- */
+(function gauge() {
+  const svg = el("svg", { viewBox:"0 0 240 150" });
+  const cx = 120, cy = 128, r = 96;
+  const arc = (a0, a1) => {
+    const p = a => [cx + r * Math.cos(Math.PI * (1 - a)), cy - r * Math.sin(Math.PI * (1 - a))];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > .5 ? 1 : 0} 1 ${x1} ${y1}`;
+  };
+  el("path", { d:arc(0, 1), stroke:INK, "stroke-width":26, fill:"none", "stroke-linecap":"round" }, svg);
+  el("path", { d:arc(0, 1), stroke:"#f1ede3", "stroke-width":19, fill:"none", "stroke-linecap":"round" }, svg);
+  const frac = 1302 / 6144;
+  const p = el("path", { d:arc(0, frac), stroke:"#57c785", "stroke-width":19, fill:"none", "stroke-linecap":"round" }, svg);
+  const t = el("text", { x:cx, y:cy - 20, "text-anchor":"middle", "font-family":"JetBrains Mono,monospace", "font-size":34, "font-weight":700, fill:INK }, svg);
+  t.textContent = "21%";
+  const s = el("text", { x:cx, y:cy + 4, "text-anchor":"middle", "font-family":"Nunito,sans-serif", "font-size":13, "font-weight":800, fill:"#6d6883" }, svg);
+  s.textContent = "of 6 GB VRAM";
+  $("#gauge").appendChild(svg);
+  const len = p.getTotalLength ? p.getTotalLength() : 0;
+  if (len) { p.style.strokeDasharray = len; p.style.strokeDashoffset = len; requestAnimationFrame(() => { p.style.transition = "stroke-dashoffset 1.4s ease"; p.style.strokeDashoffset = 0; }); }
+})();
+
+/* ---------------- Optuna bars ---------------- */
+(function optuna() {
+  const rows = [["CatBoost",1.31005,"3/3 trials"],["LightGBM",1.31313,"3/3 trials"],["XGBoost",1.31463,"3 ok + 3 crashed"],["ResidualMLP (GPU)",1.97082,"3/3 trials"]];
+  const W = 520, rowH = 44, L = 150, R = 120, H = rows.length * rowH + 14;
+  const x = v => L + (v - 1.0) / (2.05 - 1.0) * (W - L - R);
+  const svg = el("svg", { viewBox:`0 0 ${W} ${H}` }, $("#optuna"));
+  rows.forEach((r, i) => {
+    const y = 8 + i * rowH;
+    const n = el("text", { x:L - 10, y:y + 24, "text-anchor":"end", "font-family":"Nunito,sans-serif", "font-size":14, "font-weight":i ? 700 : 900, fill:INK }, svg);
+    n.textContent = (i ? "" : "🏆 ") + r[0];
+    el("rect", { x:L, y:y + 8, width:x(r[1]) - L, height:24, rx:7, fill:i === 0 ? "#ffd54a" : (i === 3 ? "#b9a4ff" : "#7dd9a0"), stroke:INK, "stroke-width":2.5 }, svg);
+    const v = el("text", { x:x(r[1]) + 8, y:y + 20, "font-family":"JetBrains Mono,monospace", "font-size":13, "font-weight":700, fill:INK }, svg);
+    v.textContent = r[1].toFixed(5);
+    const c = el("text", { x:x(r[1]) + 8, y:y + 35, "font-family":"Nunito,sans-serif", "font-size":11, "font-weight":700, fill:"#6d6883" }, svg);
+    c.textContent = r[2];
+  });
+})();
+
+/* ---------------- forensics grid ---------------- */
+const fr = [["p95_accel","AttentionTabular",1,4.88e-07],["p95_accel","AttentionTabular",2,7.09e-07],["p95_accel","AttentionTabular",3,4.22e-07],["p95_accel","AttentionTabular",4,4.55e-07],["p95_accel","AttentionTabular",5,4.42e-07],["p95_accel","ResidualMLP",1,4.88e-07],["p95_accel","ResidualMLP",2,7.09e-07],["p95_accel","ResidualMLP",3,4.22e-07],["p95_accel","ResidualMLP",4,4.55e-07],["p95_accel","ResidualMLP",5,4.42e-07],["peak_speed","AttentionTabular",1,1.18e-06],["peak_speed","AttentionTabular",2,1.09e-06],["peak_speed","AttentionTabular",3,6.8e-07],["peak_speed","AttentionTabular",4,7.8e-07],["peak_speed","AttentionTabular",5,9.8e-07],["peak_speed","ResidualMLP",1,1.18e-06],["peak_speed","ResidualMLP",2,1.09e-06],["peak_speed","ResidualMLP",3,6.8e-07],["peak_speed","ResidualMLP",4,7.8e-07],["peak_speed","ResidualMLP",5,9.8e-07],["workload","AttentionTabular",1,1.14e-13],["workload","AttentionTabular",2,3.41e-13],["workload","AttentionTabular",3,5.68e-14],["workload","AttentionTabular",4,3.41e-13],["workload","AttentionTabular",5,2.27e-13],["workload","ResidualMLP",1,1.14e-13],["workload","ResidualMLP",2,3.41e-13],["workload","ResidualMLP",3,5.68e-14],["workload","ResidualMLP",4,3.41e-13],["workload","ResidualMLP",5,2.27e-13]];
+const names = { peak_speed:["Peak speed","max gap 1.18e-6"], p95_accel:["p95 accel","max gap 7.09e-7"], workload:["Workload","max gap 3.41e-13"] };
+(function fgrid() {
+  const g = $("#fgrid");
+  let html = `<div></div>`;
+  for (const m of ["Attn","ResMLP"]) for (let f = 1; f <= 5; f++) html += `<div class="hd">${m}<br/>fold ${f}</div>`;
+  for (const t of ["peak_speed","p95_accel","workload"]) {
+    html += `<div class="rl">${names[t][0]}<small>${names[t][1]}</small></div>`;
+    for (const m of ["AttentionTabular","ResidualMLP"]) for (let f = 1; f <= 5; f++) {
+      const r = fr.find(x => x[0] === t && x[1] === m && x[2] === f);
+      html += `<div class="cell" data-t="${t}" data-d="${r[3]}" data-m="${m}" data-f="${f}"><span>✓</span></div>`;
+    }
+  }
+  g.innerHTML = html;
+  $$(".cell", g).forEach(c => {
+    c.addEventListener("mouseenter", ev => showTip(`<b>${names[c.dataset.t][0]} · ${c.dataset.m} · fold ${c.dataset.f}</b><br/>102 / 102 players matched<br/><span class="m">max |difference| = ${Number(c.dataset.d).toExponential(2)}</span>`, ev));
+    c.addEventListener("mousemove", moveTip); c.addEventListener("mouseleave", hideTip);
+  });
+})();
+function verdict(v) {
+  $$("[data-v]").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+  $$(".cell").forEach((c, i) => {
+    const bad = v === "18" && c.dataset.t !== "workload";
+    setTimeout(() => {
+      c.classList.toggle("flip");
+      c.classList.toggle("bad", bad);
+      c.querySelector("span").textContent = bad ? "✗" : "✓";
+    }, i * 25);
+  });
+  $("#fmsg").innerHTML = v === "18"
+    ? "<b>08:37 verdict:</b> 10 pass, 20 flagged for a closer look."
+    : "✅ <b>09:15 verdict:</b> 30 / 30 pass. 0 duplicate keys, 0 missing keys, 0 mismatches. The answer key was right all along.";
+}
+$$("[data-v]").forEach(b => b.addEventListener("click", () => verdict(b.dataset.v)));
+$("#fmsg").innerHTML = "✅ <b>09:15 verdict:</b> 30 / 30 pass. 0 duplicate keys, 0 missing keys, 0 mismatches. The answer key was right all along.";
+
+/* ---------------- crew ---------------- */
+$("#crew").innerHTML = [
+  ["tirion-gpt / build", 47, "wrote code & ran jobs", "happy", "#7dd9a0"],
+  ["tirion-gpt / ask", 24, "read-only auditors", "normal", "#9db8ff"],
+  ["omega-claude / plan", 11, "protocol architects", "wink", "#b9a4ff"],
+  ["tirion-gpt / plan", 3, "planners", "normal", "#ffd54a"],
+  ["omega orchestrator", 20, "planned every cycle", "stern", "#ff9a8f"]
+].map(([n, c, d, mood, col]) => `<div class="m">${robot(mood, col)}<div><b>${n}</b><small>${c} ${n.startsWith("omega orch") ? "cycles" : "agent slots"} · ${d}</small></div></div>`).join("");
+
+/* ---------------- reveal on scroll ---------------- */
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold:.08 }) : null;
+$$(".reveal").forEach(s => io ? io.observe(s) : s.classList.add("in"));
+})();
+</script>
+</body>
+</html>

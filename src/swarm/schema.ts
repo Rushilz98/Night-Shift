@@ -66,7 +66,7 @@ export const SpawnedAgentSpecSchema = z.object({
   dependsOn: z.array(z.string().min(1)).default([]),
   inputArtifacts: z.array(z.string()).default([]),
   requiresWorktree: z.boolean().default(false),
-  timeoutSeconds: z.number().int().positive().default(240),
+  timeoutSeconds: z.number().int().positive().default(1200),
   stopCondition: z.string().optional(),
   rationale: z.string().min(1),
 });

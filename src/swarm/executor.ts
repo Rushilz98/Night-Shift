@@ -36,6 +36,8 @@ export interface SwarmExecutorOptions {
   worktreeManager?: WorktreeManager;
   /** Existing preserved worktrees keyed by agentId so reused agents continue in their prior worktree. */
   getPriorWorktrees?: () => Record<string, ManagedWorktree>;
+  /** When true, agents run directly in `rootDir` (no git worktree isolation or patch-capture gate). */
+  allowSharedWorkspace?: boolean;
   /** Invoke Omega's native `delegated-work patch-capture` + `patch-policy-eval` receipt gate (default: true). */
   useOmegaPatchGate?: boolean;
   logger: NightShiftLogger;
@@ -174,10 +176,33 @@ export class SwarmDagExecutor {
       const canLaunchMore = agentsExecutedThisRun + inFlight.size < maxAgentsThisRun;
       if (canLaunchMore) {
         const slotsAvailable = this.opts.limits.maxConcurrency - inFlight.size;
-        const ready = getReadyAgents(cycle.plan.agents, cycle.agentStatuses).slice(
+        const maxLaunch = Math.max(
           0,
-          Math.max(0, Math.min(slotsAvailable, maxAgentsThisRun - agentsExecutedThisRun - inFlight.size)),
+          Math.min(slotsAvailable, maxAgentsThisRun - agentsExecutedThisRun - inFlight.size),
         );
+        const candidates = getReadyAgents(cycle.plan.agents, cycle.agentStatuses);
+        const ready: SpawnedAgentSpec[] = [];
+        let activeWriterInFlight =
+          this.opts.allowSharedWorkspace === true &&
+          [...inFlight.keys()].some((id) => {
+            const spec = cycle.plan.agents.find((a) => a.id === id);
+            return spec?.mode === "build";
+          });
+
+        for (const candidate of candidates) {
+          if (ready.length >= maxLaunch) {
+            break;
+          }
+          // In shared-workspace mode, serialize `mode: "build"` writers so two agents
+          // never edit the same file at the same time while read-only agents still run in parallel.
+          if (this.opts.allowSharedWorkspace === true && candidate.mode === "build") {
+            if (activeWriterInFlight) {
+              continue;
+            }
+            activeWriterInFlight = true;
+          }
+          ready.push(candidate);
+        }
 
         for (const agent of ready) {
           cycle.agentStatuses[agent.id] = "running";
@@ -341,7 +366,8 @@ export class SwarmDagExecutor {
       this.opts.limits.maxUpstreamContextChars,
     );
 
-    const requiresIsolation = agent.requiresWorktree || agent.mode === "build";
+    const useSharedWorkspace = this.opts.allowSharedWorkspace === true;
+    const requiresIsolation = !useSharedWorkspace && (agent.requiresWorktree || agent.mode === "build");
     if (requiresIsolation && !this.opts.worktreeManager) {
       return {
         agentId: agent.id,

@@ -31,8 +31,16 @@ function resolveOmegaBin(): { bin: string; prefixArgs: string[] } {
   return { bin: "omega", prefixArgs: [] };
 }
 
-function createPlannerSpec(dir: string, mode: "json" | "chat" = "json"): string {
+function createPlannerSpec(
+  dir: string,
+  mode: "json" | "chat" = "json",
+  promptOverride?: string,
+): string {
   const specPath = join(dir, "planner.agent.json");
+  const baseInstructions =
+    mode === "chat"
+      ? "You are Omega, a clear and concise AI assistant inside Project-Hypo. Reply directly in plain natural text or Markdown — NEVER wrap your answer in JSON or code fences."
+      : "You are Omega, the research orchestrator for Project-Hypo. Follow the user's request carefully and return a single valid ```json ... ``` block matching the requested schema.";
   const spec = {
     id: mode === "chat" ? "hypo-omega-chat" : "hypo-omega-planner",
     name: "Project-Hypo Omega Orchestrator",
@@ -40,10 +48,7 @@ function createPlannerSpec(dir: string, mode: "json" | "chat" = "json"): string 
       mode === "chat"
         ? "Conversational assistant for Project-Hypo follow-up questions."
         : "Plans dynamic specialist sub-agent DAGs for Project-Hypo using Omega OpenAI OAuth.",
-    instructions:
-      mode === "chat"
-        ? "You are Omega, a clear and concise AI assistant inside Project-Hypo. Reply directly in plain natural text or Markdown — NEVER wrap your answer in JSON or code fences."
-        : "You are Omega, the research orchestrator for Project-Hypo. Follow the user's request carefully and return a single valid ```json ... ``` block matching the requested schema.",
+    instructions: promptOverride ? `${baseInstructions}\n\n${promptOverride}` : baseInstructions,
     model: "openai:gpt-5.4",
     tools: [],
   };
@@ -66,7 +71,13 @@ export function createStreamingOmegaTransport(
       `hypo-omega-plan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     );
     mkdirSync(scratchDir, { recursive: true });
-    const specPath = createPlannerSpec(scratchDir, callbacks.mode ?? "json");
+    // Pass large prompts via planner.agent.json instructions to avoid Windows 32KB argv ENAMETOOLONG limit
+    const useFilePrompt = request.prompt.length > 16_000;
+    const specPath = createPlannerSpec(
+      scratchDir,
+      callbacks.mode ?? "json",
+      useFilePrompt ? request.prompt : undefined,
+    );
 
     const args = [
       ...prefixArgs,
@@ -80,7 +91,9 @@ export function createStreamingOmegaTransport(
       "--no-route-policy",
       "--no-context-repair-policy",
       "--input",
-      request.prompt,
+      useFilePrompt
+        ? "Follow the complete task instructions provided in your system instructions accurately."
+        : request.prompt,
       "--events",
     ];
 
