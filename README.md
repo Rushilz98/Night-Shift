@@ -5,6 +5,7 @@
 ### Give it a research question. Wake up to evidence.
 
 **An autonomous AI/ML research engineer built for WeMakeDevs Nightshift.**
+> Explore the complete [System Architecture](ARCHITECTURE(1).md) for an in-depth breakdown of HypnosAI's multi-agent orchestration, specialist agent roles, Omega and Tirion integrations, research memory, and autonomous execution workflows.
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](LICENSE)
 [![Omega](https://img.shields.io/badge/Orchestration-Omega-7C3AED?style=flat-square)](https://github.com/future-agi/omega)
@@ -55,6 +56,7 @@ flowchart TD
 ```
 
 Unlike a fixed pipeline, each cycle can assemble a different team based on previous findings, unresolved blockers and the current objective.
+
 
 ## What makes HypnosAI different
 
